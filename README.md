@@ -42,7 +42,7 @@
 | 异步数据加载 | `CompletableFuture` 并行加载用户 / 活动 / 商品 / 库存，独立有界线程池隔离，3 秒超时与失败取消未完成任务、恢复中断标志；有测试验证与串行结果一致 |
 | 库存与订单一致性 | Redis Lua 脚本原子完成库存判断 + 预扣 + 用户下单标记（含正数数量防线），DB 条件更新做最终校验；`requestId` 幂等、订单状态机条件流转、取消/支付失败/超时关单与 DB 回补同事务、迟到支付与重复支付单自动触发退款补偿；`ReconciliationService` 定时/手动校验 DB 库存等式与网关偏差并支持按 DB 账本校准 |
 | 消息可靠性 | 本地消息表（outbox）与订单同事务落库，生产者确认、messageId 仅按 `DuplicateKeyException` 消费幂等（防 DB 异常误跳过丢消息）、指数退避重试、超限进死信、定时补偿扫描重发、死信重放 |
-| 动态限流 | 自定义 `@RateLimit` 注解 + AOP **滑动窗口**（local 进程内 `ConcurrentHashMap.compute` 原子滑窗 / prod Redis ZSET Lua 原子滑窗，消除固定窗口临界突刺）+ 黑名单；配置经 Redis Pub/Sub 实时广播 + 持久化快照定时版本对账（兜底 Pub/Sub 丢消息与新节点冷启动），免重启生效 |
+| 动态限流与分布式锁 | 自定义 `@RateLimit` 注解 + AOP **滑动窗口**（local 内存原子滑窗 / prod Redis ZSET Lua 原子滑窗）+ 黑名单；配置经 Redis Pub/Sub 实时广播 + 快照定时版本对账；新增 `DistributedLock`（prod Redis `SET NX PX` + `lua/unlock.lua` 原子校验 owner 释放）保护超时关单、Outbox 补偿与库存定时对账，防止多实例重复调度 |
 | 可观测性与迁移 | Micrometer + Spring Boot Actuator 暴露 `/actuator/prometheus`（锁单耗时 Timer、支付回调/限流拦截 Counter、对账偏差与死信 Gauge），配套 `docker compose --profile monitoring` 一键起 Prometheus + Grafana；Flyway 版本化管理数据库迁移（local 含演示种子，prod 仅结构迁移） |
 
 ![架构图](docs/architecture.svg)
@@ -101,7 +101,7 @@ docker compose up -d --build
 ## 测试
 
 ```bash
-mvn test              # 后端 57 个用例
+mvn test              # 后端 60 个用例
 cd frontend
 npm run typecheck     # vue-tsc strict，零错误
 npm run lint          # ESLint flat，零 error（含禁 any / 禁 v-html）
@@ -113,9 +113,21 @@ npm run build
 
 页面截图由 Playwright 真实操作生成：启动应用后运行 `python3 scripts/screenshot_pages.py`，产物在 `docs/demo/pages/`（桌面 11 张 + 移动端 390×844 共 3 张，脚本自动检测横向溢出与控制台错误）。
 
-## 并发压测（local profile）
+## 并发压测（真实生产全栈 vs local 对照）
 
-`python3 scripts/stress_lock_order.py`（仅标准库）：分档并发抢限量库存并校验不超卖与库存等式。2026-12-25 基准实测（local profile、H2 + 进程内组件、4 核 7.8GiB Linux）：
+### 1. 生产全栈实测（MySQL 8.0 + Redis 7.2 + RabbitMQ 3，4 核 15.6 GiB Linux Docker Compose）
+
+经 GitHub Actions `Prod Stack Benchmark`（Run `51783182464`）真实拉起 `docker compose up -d --build`，验证 5 大中间件零降级（`redis-lua` / `rabbitmq` / `redis-pubsub+sync` / `redis-lua-sliding` / `redis-setnx-lua`）并执行 `scripts/stress_lock_order.py`（完整报告见 `docs/demo/prod-stress-result.md`）：
+
+| 并发 | 请求 | 库存 | 成功 | 库存不足 | 429 | 吞吐 | P50 | P95 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 50 | 25 | 25 | 25 | 0 | 94.6 req/s | 75ms | 200ms |
+| 50 | 100 | 50 | 50 | 50 | 0 | 178.8 req/s | 161ms | 465ms |
+| 100 | 200 | 100 | 100 | 100 | 0 | **213.4 req/s** | **400ms** | **781ms** |
+
+三档零超卖、库存等式成立且压测后对账 `mismatchCount=0`；Prometheus 实测 `out_of_stock` 请求均值 119ms（较落库请求 330ms 低 64%），证实 Redis Lua 预扣前置拦截 50% 无效写流量。
+
+### 2. Local Profile 基准实测（H2 + 进程内组件，4 核 7.8 GiB Linux）
 
 | 并发 | 请求 | 库存 | 成功 | 库存不足 | 429 | 吞吐 | P50 | P95 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -123,7 +135,7 @@ npm run build
 | 50 | 100 | 50 | 50 | 50 | 0 | 267 req/s | 140ms | 345ms |
 | 100 | 200 | 100 | 100 | 100 | 0 | 267 req/s | 287ms | 638ms |
 
-每档成功数恰等于库存、库存等式（可用+锁定+已售=总量）成立。压测前经管理接口调高限流阈值并使用独立用户隔离限流因素，测后恢复。数字仅代表 local profile 的相对表现，不能外推为生产环境（MySQL/Redis/RabbitMQ）性能；完整报告与解读见 `docs/demo/stress-result.md`。
+完整 local 基准解读见 `docs/demo/stress-result.md`。
 
 ## 目录结构
 
@@ -152,7 +164,7 @@ docker-compose.yml        MySQL / Redis / RabbitMQ / 应用全栈编排
 ## 已知限制（如实说明）
 
 - 支付渠道为本地仿真：收银台确认时由服务端按渠道签名规范生成回调报文，验签链路真实（HMAC-SHA256 验签、±5 分钟时间戳防重放、金额/订单号核对、重复回调幂等、关单后回调退款补偿）；接真实渠道时只需把渠道通知转发到 `POST /api/pay/callback` 并注入 `PAY_CALLBACK_SECRET`。
-- `local` profile 的库存 / 消息 / 配置通道为进程内实现（原子语义与真实中间件对齐），用于无中间件环境运行与自动化测试；`prod` profile 切换为真实 Redis / RabbitMQ / MySQL。真实中间件的 Java 客户端全链路需在部署机通过 `docker compose` 验证（限流 Lua 脚本已在真实 Redis 上单独实测，见 `docs/demo/redis-ratelimit-test.txt`）。
+- `local` profile 的库存 / 消息 / 配置通道 / 分布式锁为进程内实现（语义与真实中间件对齐），用于零依赖运行与单测；`prod` profile 全链路（MySQL 8 + Redis 7.2 + RabbitMQ 3 + Flyway）已通过 Docker Compose 自动化实测验证（见 `docs/demo/prod-stress-result.md` 与 `.github/workflows/prod-benchmark.yml`）。
 - 限流计数 local 为内存实现、prod 为 Redis Lua 多实例共享计数。JWT 已支持吊销：登出 jti 黑名单（local 内存 / prod Redis）、改密码与管理员禁用递增 token 版本号使旧 token 立即失效。
 - 单体应用未拆微服务；活动种子时间为初始化时刻相对生成，长期运行的旧库活动会自然过期并被下单校验拦截。
 - 限流拦截累计数在管理看板为单进程内存计数，多实例聚合可通过 `/actuator/prometheus` 接入 Prometheus + Grafana 完成。
