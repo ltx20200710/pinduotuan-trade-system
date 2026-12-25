@@ -1,0 +1,48 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "Noto Sans CJK SC"
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+  FontColor black
+}
+skinparam database {
+  BackgroundColor white
+  BorderColor black
+  FontColor black
+}
+skinparam queue {
+  BackgroundColor white
+  BorderColor black
+  FontColor black
+}
+skinparam arrowColor black
+title 拼多团交易系统架构图
+
+rectangle "Vue 3 前端\n首页/活动/下单/我的订单/管理端" as FE
+rectangle "Spring Boot 3.2 后端 (JDK17)\n认证JWT | 商品活动CRUD | 统一响应" as BE
+rectangle "优惠规则引擎\n责任链: 人群过滤→优惠计算→价格校验\n策略: 拼团价/打折/直减" as DISCOUNT
+rectangle "异步数据加载\nCompletableFuture + 独立线程池" as ASYNC
+rectangle "交易核心 OrderService\n锁单/支付/超时关单/退单补偿\n状态机条件更新(幂等)" as ORDER
+rectangle "库存网关 StockGateway\nLua原子预扣+用户标记\n本地内存 / prod Redis" as STOCK
+rectangle "消息可靠性\n本地消息表outbox+生产者确认\n幂等消费/重试/死信/补偿扫描" as MQ
+rectangle "动态限流\n@RateLimit + AOP\nPub/Sub刷新阈值与黑名单" as LIMIT
+database "MySQL 8 / H2(MySQL模式)\n用户/商品/活动/订单/库存\n本地消息/死信/事件" as DB
+queue "RabbitMQ (prod)\n本地Broker (云端替代)" as RABBIT
+rectangle "Redis (prod)\n库存Lua / 配置PubSub" as REDIS
+
+FE --> BE : HTTP /api
+BE --> DISCOUNT
+BE --> ASYNC
+BE --> ORDER
+BE --> LIMIT
+ORDER --> STOCK
+ORDER --> MQ
+ORDER --> DB
+ASYNC --> DB
+DISCOUNT --> DB
+MQ --> RABBIT
+STOCK --> REDIS
+LIMIT --> REDIS
+@enduml

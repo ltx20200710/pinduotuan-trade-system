@@ -1,0 +1,50 @@
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+spring:
+  application:
+    name: pinduotuan-trade
+  profiles:
+    default: local
+  datasource:
+    url: jdbc:h2:mem:pinduotuan;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      encoding: UTF-8
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      data-locations: classpath:db/data.sql
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+  jackson:
+    default-property-inclusion: non_null
+trade:
+  # JWT 密钥：通过环境变量 JWT_SECRET 注入；未注入时仅 local 等非生产 profile 使用开发密钥并告警，prod 拒绝启动
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}
+  jwt-secret: ${JWT_SECRET:}
+  order-expire-minutes: ${ORDER_EXPIRE_MINUTES:15}
+  message:
+    max-retry: 3
+    dispatch-enabled: true
+  ratelimit:
+    threshold: 60
+    window-seconds: 60
+  pay:
+    # 支付回调密钥：环境变量 PAY_CALLBACK_SECRET 注入；未注入时仅非生产 profile 用开发密钥并告警，prod 拒绝启动
+    callback-secret: ${PAY_CALLBACK_SECRET:}
+logging:
+  level:
+    com.ltx.trade: INFO
+  pattern:
+    # 日志带请求链路 ID（RequestIdFilter 注入 MDC），无请求上下文时显示 -
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{requestId:-}] %logger{36} - %msg%n"

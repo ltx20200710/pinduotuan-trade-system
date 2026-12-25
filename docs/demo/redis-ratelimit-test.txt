@@ -1,0 +1,53 @@
+Redis 限流 Lua 脚本实测（src/main/resources/lua/rate_limit.lua）
+日期: 2026-12-25 00:11:45 UTC
+环境: Redis server v=7.0.15（Ubuntu 官方 deb 包解压运行，端口 16379，测完已关闭）
+语义: 固定窗口，ARGV[1]=阈值 ARGV[2]=窗口秒，返回 1=放行 0=超限拒绝，TTL 与窗口对齐
+
+$ redis-cli ping
+PONG
+
+# 阈值=3 窗口=2s，同一 key 连打 4 次：前 3 次放行（恰好阈值），第 4 次超限拒绝
+$ redis-cli --eval src/main/resources/lua/rate_limit.lua trade:ratelimit:trial:alice , 3 2
+1
+
+$ redis-cli --eval src/main/resources/lua/rate_limit.lua trade:ratelimit:trial:alice , 3 2
+1
+
+$ redis-cli --eval src/main/resources/lua/rate_limit.lua trade:ratelimit:trial:alice , 3 2
+1
+
+$ redis-cli --eval src/main/resources/lua/rate_limit.lua trade:ratelimit:trial:alice , 3 2
+0
+
+# 窗口内计数与 TTL（TTL 应 <=2 且 >0，与窗口对齐）
+$ redis-cli GET trade:ratelimit:trial:alice
+4
+
+$ redis-cli TTL trade:ratelimit:trial:alice
+2
+
+# 多 key 隔离：不同用户、不同接口互不影响
+$ redis-cli --eval src/main/resources/lua/rate_limit.lua trade:ratelimit:trial:bob , 3 2
+1
+
+$ redis-cli --eval src/main/resources/lua/rate_limit.lua trade:ratelimit:create-order:alice , 3 2
+1
+
+$ redis-cli KEYS trade:ratelimit:*
+trade:ratelimit:create-order:alice
+trade:ratelimit:trial:bob
+trade:ratelimit:trial:alice
+
+# 等待窗口过期（sleep 3）后同一 key 恢复放行，计数从 1 重新开始
+$ sleep 3
+
+$ redis-cli --eval src/main/resources/lua/rate_limit.lua trade:ratelimit:trial:alice , 3 2
+1
+
+$ redis-cli GET trade:ratelimit:trial:alice
+1
+
+# 清理测试 key
+$ redis-cli DEL trade:ratelimit:trial:alice trade:ratelimit:trial:bob trade:ratelimit:create-order:alice
+1
+

@@ -1,0 +1,1 @@
+import{l as o,y as r,r as a}from"./vendor-DGw2W6wH.js";const t=a(Date.now());let e=null,n=0;function u(){return o(()=>{n+=1,e||(t.value=Date.now(),e=setInterval(()=>{t.value=Date.now()},1e3))}),r(()=>{n-=1,n<=0&&e&&(clearInterval(e),e=null,n=0)}),t}export{u};
