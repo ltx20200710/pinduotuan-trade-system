@@ -36,6 +36,8 @@ public class OrderService {
     private final int expireMinutes;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.ltx.trade.config.TradeMetrics metrics;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ltx.trade.lock.DistributedLock distributedLock;
     public OrderService(TradeRepository repo, AsyncDataLoader loader, DiscountEngine discount,
                         StockGateway stockGateway, MessageService messages,
                         PlatformTransactionManager tm,
@@ -274,8 +276,12 @@ public class OrderService {
     }
     @Scheduled(fixedDelay = 30000)
     public void timeoutScan() {
-        int n = closeExpiredOrders(LocalDateTime.now());
-        if (n > 0) log.info("超时关单 {} 单", n);
+        Runnable task = () -> {
+            int n = closeExpiredOrders(LocalDateTime.now());
+            if (n > 0) log.info("超时关单 {} 单", n);
+        };
+        if (distributedLock != null) distributedLock.runIfAcquired("timeout-scan", 25_000, task);
+        else task.run();
     }
     private void releaseLockedInTx(Order o, String event, String detail) {
         repo.releaseStockDb(o.activityId(), o.quantity());

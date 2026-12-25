@@ -214,6 +214,8 @@ def main():
     parser.add_argument("--base-url", default="http://localhost:8080")
     parser.add_argument("--out", default=str(
         Path(__file__).resolve().parent.parent / "docs" / "demo" / "stress-result.md"))
+    parser.add_argument("--admin-user", default="admin")
+    parser.add_argument("--admin-password", default="admin123")
     parser.add_argument("--quick", action="store_true", help="只跑 10 并发/50 请求一档")
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
@@ -224,7 +226,7 @@ def main():
     health = must(base, "GET", "/api/health")
     print("health:", health)
     admin = must(base, "POST", "/api/auth/login",
-                 body={"username": "admin", "password": "admin123"})["token"]
+                 body={"username": args.admin_user, "password": args.admin_password})["token"]
     original_rate = must(base, "GET", "/api/admin/ratelimit", admin)
     print(f"原限流配置 {original_rate['threshold']}/{original_rate['windowSeconds']}s，"
           "压测期间调高到 100000/60s", flush=True)

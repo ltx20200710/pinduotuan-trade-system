@@ -28,6 +28,8 @@ public class MessageService {
     private final OrderMessageConsumer consumer;
     private final int maxRetry;
     private final boolean dispatchEnabled;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ltx.trade.lock.DistributedLock distributedLock;
     public MessageService(TradeRepository repo, MessageBroker broker, OrderMessageConsumer consumer,
                           @Value("${trade.message.max-retry:3}") int maxRetry,
                           @Value("${trade.message.dispatch-enabled:true}") boolean dispatchEnabled) {
@@ -74,12 +76,16 @@ public class MessageService {
             return false;
         }
     }
-    /** 定时补偿：重发 PENDING/FAILED 悬挂消息（Pub/Sub 与 MQ 丢消息的兜底）。 */
+    /** 定时补偿：重发 PENDING/FAILED 悬挂消息（分布式锁防多实例并发重复扫描）。 */
     @Scheduled(fixedDelay = 5000)
     public void compensationScan() {
         if (!dispatchEnabled) return;
-        int n = dispatchDue();
-        if (n > 0) log.info("补偿扫描投递成功 {} 条", n);
+        Runnable task = () -> {
+            int n = dispatchDue();
+            if (n > 0) log.info("补偿扫描投递成功 {} 条", n);
+        };
+        if (distributedLock != null) distributedLock.runIfAcquired("outbox-scan", 4_500, task);
+        else task.run();
     }
     public void replayDead(String messageId) {
         repo.resetMessageForReplay(messageId);

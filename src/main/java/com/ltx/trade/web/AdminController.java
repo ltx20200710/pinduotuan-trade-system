@@ -38,10 +38,12 @@ public class AdminController {
     private final AuthService auth;
     private final RateLimitAspect rateAspect;
     private final AdminMetricsService metrics;
+    private final com.ltx.trade.lock.DistributedLock distributedLock;
 
     public AdminController(CatalogService c, TradeRepository r, RateLimitConfig rc, ConfigChannel ch,
                            MessageService m, OrderService o, StockGateway sg, MessageBroker b, AuthService auth,
-                           RateLimitAspect rateAspect, AdminMetricsService metrics) {
+                           RateLimitAspect rateAspect, AdminMetricsService metrics,
+                           com.ltx.trade.lock.DistributedLock distributedLock) {
         this.catalog = c;
         this.repo = r;
         this.rateConfig = rc;
@@ -53,6 +55,7 @@ public class AdminController {
         this.auth = auth;
         this.rateAspect = rateAspect;
         this.metrics = metrics;
+        this.distributedLock = distributedLock;
     }
 
     public record ProductReq(String name, String description, String imageUrl, String category,
@@ -72,6 +75,7 @@ public class AdminController {
         m.put("brokerMode", broker.mode());
         m.put("configChannel", channel.mode());
         m.put("rateLimitCounter", rateAspect.counterMode());
+        m.put("distributedLock", distributedLock.mode());
         return Api.ok(m);
     }
 

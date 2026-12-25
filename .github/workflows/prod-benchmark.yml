@@ -1,0 +1,101 @@
+name: Prod Stack Benchmark (MySQL + Redis + RabbitMQ)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  prod-benchmark:
+    name: Docker Compose 全栈实测（MySQL 8 + Redis 7 + RabbitMQ 3）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 生成临时强密钥 .env 并启动全栈 Docker Compose
+        run: |
+          cat > .env << 'EOF'
+          MYSQL_ROOT_PASSWORD=BenchRootPass2026!#99
+          MYSQL_DB=pinduotuan
+          MYSQL_USER=trade
+          MYSQL_PASSWORD=BenchTradePass2026!#99
+          REDIS_PASSWORD=BenchRedisPass2026!#99
+          RABBITMQ_USER=trade_mq
+          RABBITMQ_PASSWORD=BenchMqPass2026!#99
+          JWT_SECRET=bench-prod-jwt-secret-key-2026-at-least-32-chars-ok
+          PAY_CALLBACK_SECRET=bench-prod-pay-secret-key-2026-at-least-32-chars-ok
+          CORS_ALLOWED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080
+          EOF
+          docker compose up -d --build
+
+      - name: 等待应用就绪并验证 Flyway + 中间件组件模式
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/api/health | grep -q '"UP"'; then
+              echo "App is UP!"
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/api/health
+          echo ""
+          # 临时注册一个普通用户并提权为 ADMIN，仅用于本次临时压测（不修改生产默认无种子策略）
+          curl -fsS -X POST http://127.0.0.1:8080/api/auth/register \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"bench_admin","password":"BenchAdmin123!","nickname":"压测管理员"}' > /dev/null
+          docker compose exec -T mysql mysql -uroot -p'BenchRootPass2026!#99' pinduotuan \
+            -e "UPDATE app_user SET role='ADMIN' WHERE username='bench_admin';"
+
+          ADMIN_TOKEN=$(curl -fsS -X POST http://127.0.0.1:8080/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"bench_admin","password":"BenchAdmin123!"}' \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['token'])")
+
+          echo "=== /api/admin/system (验证全部为真实生产中间件，无降级) ==="
+          SYS=$(curl -fsS http://127.0.0.1:8080/api/admin/system -H "Authorization: Bearer $ADMIN_TOKEN")
+          echo "$SYS"
+          echo "$SYS" | grep -q '"stockMode":"redis-lua"'
+          echo "$SYS" | grep -q '"brokerMode":"rabbitmq"'
+          echo "$SYS" | grep -q '"configChannel":"redis-pubsub+sync"'
+          echo "$SYS" | grep -q '"rateLimitCounter":"redis-lua-sliding"'
+          echo "$SYS" | grep -q '"distributedLock":"redis-setnx-lua"'
+
+      - name: 运行真实 MySQL 8 + Redis 7 + RabbitMQ 3 全栈并发压测与一致性验证
+        run: |
+          python3 scripts/stress_lock_order.py \
+            --base-url http://127.0.0.1:8080 \
+            --admin-user bench_admin \
+            --admin-password 'BenchAdmin123!' \
+            --out prod-stress-result.md
+
+          ADMIN_TOKEN=$(curl -fsS -X POST http://127.0.0.1:8080/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"bench_admin","password":"BenchAdmin123!"}' \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['token'])")
+
+          echo "=== 等待 Outbox -> RabbitMQ 异步投递并检查库存对账与消息状态 ==="
+          sleep 6
+          echo "--- 库存对账 ---"
+          RECON=$(curl -fsS -X POST 'http://127.0.0.1:8080/api/admin/stock/reconcile?fix=false' \
+            -H "Authorization: Bearer $ADMIN_TOKEN")
+          echo "$RECON"
+          echo "$RECON" | grep -q '"mismatchCount":0'
+          echo "$RECON" | grep -q '"equationBrokenCount":0'
+
+          echo "--- 管理端运行指标（Outbox/死信/订单）---"
+          curl -fsS http://127.0.0.1:8080/api/admin/metrics -H "Authorization: Bearer $ADMIN_TOKEN"
+          echo ""
+
+          echo "--- Redis 真实 Key 检查（库存 + 限流 ZSET + DCC 快照）---"
+          docker compose exec -T redis redis-cli -a 'BenchRedisPass2026!#99' --no-auth-warning KEYS 'trade:*' | head -n 30
+
+          echo "--- Prometheus 真实业务指标 ---"
+          curl -fsS http://127.0.0.1:8080/actuator/prometheus | grep -E '^trade_' | head -n 30
+
+      - name: 失败时输出容器日志排查
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail=120 app
+
+      - name: 清理容器
+        if: always()
+        run: docker compose down -v

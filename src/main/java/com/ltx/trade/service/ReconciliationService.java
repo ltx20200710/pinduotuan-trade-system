@@ -27,6 +27,8 @@ public class ReconciliationService {
     private final boolean enabled;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.ltx.trade.config.TradeMetrics metrics;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ltx.trade.lock.DistributedLock distributedLock;
 
     public ReconciliationService(TradeRepository repo, StockGateway stockGateway,
                                  @Value("${trade.reconcile.enabled:true}") boolean enabled) {
@@ -77,15 +79,19 @@ public class ReconciliationService {
                 stocks.size(), mismatches.size(), eqBroken, fixedCount, mismatches);
     }
 
-    /** 定时巡检：默认每 5 分钟执行一次（只告警不自动改写，避免并发下单瞬间误覆盖）。 */
+    /** 定时巡检：默认每 5 分钟执行一次（分布式锁防多实例并发巡检，只告警不自动改写）。 */
     @Scheduled(fixedDelayString = "${trade.reconcile.interval-ms:300000}",
             initialDelayString = "${trade.reconcile.initial-delay-ms:60000}")
     public void scheduledCheck() {
         if (!enabled) return;
-        Report r = reconcile(false);
-        if (r.mismatchCount() > 0) {
-            log.warn("event=stock_reconcile_summary checked={} mismatches={} equationBroken={}",
-                    r.totalChecked(), r.mismatchCount(), r.equationBrokenCount());
-        }
+        Runnable task = () -> {
+            Report r = reconcile(false);
+            if (r.mismatchCount() > 0) {
+                log.warn("event=stock_reconcile_summary checked={} mismatches={} equationBroken={}",
+                        r.totalChecked(), r.mismatchCount(), r.equationBrokenCount());
+            }
+        };
+        if (distributedLock != null) distributedLock.runIfAcquired("reconcile-scan", 60_000, task);
+        else task.run();
     }
 }

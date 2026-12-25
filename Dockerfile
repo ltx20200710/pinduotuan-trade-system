@@ -1,5 +1,5 @@
 # 多阶段构建：Node 构建前端 → Maven 打包（含前端静态资源）→ JRE 运行（非 root 用户）
-FROM node:20-alpine AS frontend
+FROM node:22-alpine AS frontend
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --registry=https://registry.npmjs.org/
