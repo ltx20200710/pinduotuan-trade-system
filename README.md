@@ -1,5 +1,12 @@
 # 拼多团交易系统
 
+[![CI](https://github.com/ltx20200710/pinduotuan-trade-system/actions/workflows/ci.yml/badge.svg)](https://github.com/ltx20200710/pinduotuan-trade-system/actions/workflows/ci.yml)
+![Java 17](https://img.shields.io/badge/Java-17-orange)
+![Spring Boot 3.2](https://img.shields.io/badge/Spring%20Boot-3.2.5-brightgreen)
+![Vue 3.5](https://img.shields.io/badge/Vue-3.5-42b883)
+![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178c6)
+![License MIT](https://img.shields.io/badge/License-MIT-blue)
+
 多人拼团电商交易系统：用户浏览拼团活动、查看优惠试算、开团/参团锁单、收银台支付、取消/退款，管理员运营商品与活动、查看库存与订单、动态调整接口限流。前端 Vue 3，后端 Spring Boot 3.2（JDK 17），单体多包架构，金额全程以「分」记账。
 
 ![首页](docs/demo/pages/02-home-activities.png)
@@ -21,21 +28,23 @@
 - 用户管理：列表、禁用 / 启用（禁用后旧 token 立即失效且不能再登录）
 - 限流阈值与黑名单动态下发，免重启生效
 
-![管理端数据看板](docs/demo/pages/09-admin-dashboard.png)
-![活动详情与优惠试算](docs/demo/pages/03-trial-order.png)
-![收银台](docs/demo/pages/08-cashier.png)
+| 活动详情与优惠试算 | 收银台支付 |
+|---|---|
+| ![活动详情与优惠试算](docs/demo/pages/03-trial-order.png) | ![收银台](docs/demo/pages/08-cashier.png) |
+| 我的订单 | 管理端限流配置 |
+| ![我的订单](docs/demo/pages/04-my-orders.png) | ![管理端限流配置](docs/demo/pages/06-admin-ratelimit.png) |
 
 ## 核心设计
 
 | 主题 | 实现 |
 |---|---|
 | 优惠规则引擎 | 责任链三节点（人群过滤 → 优惠计算 → 价格校验）管顺序，策略模式管金额（拼团价 / 百分比再减 / 固定金额再减）；试算返回逐条中文明细，价格校验拦截异常优惠配置 |
-| 异步数据加载 | `CompletableFuture` 并行加载用户 / 活动 / 商品 / 库存，独立有界线程池隔离，3 秒超时；有测试验证与串行结果一致 |
-| 库存与订单一致性 | Redis Lua 脚本原子完成库存判断 + 预扣 + 用户下单标记，DB 条件更新做最终校验；`requestId` 幂等、订单状态机条件流转、超时关单 / 取消 / 退款回补库存与参团人数、关单后迟到支付走退款补偿 |
+| 异步数据加载 | `CompletableFuture` 并行加载用户 / 活动 / 商品 / 库存，独立有界线程池隔离，3 秒超时与失败取消未完成任务、恢复中断标志；有测试验证与串行结果一致 |
+| 库存与订单一致性 | Redis Lua 脚本原子完成库存判断 + 预扣 + 用户下单标记（含正数数量防线），DB 条件更新做最终校验；`requestId` 幂等、订单状态机条件流转、取消/支付失败/超时关单与 DB 回补同事务、迟到支付与重复支付单自动触发退款补偿 |
 | 消息可靠性 | 本地消息表（outbox）与订单同事务落库，生产者确认、messageId 消费幂等、指数退避重试、超限进死信、定时补偿扫描重发、死信重放 |
 | 动态限流 | 自定义 `@RateLimit` 注解 + AOP 固定窗口 + 黑名单，计数走 `RateLimitCounter` 抽象（local 内存 / prod Redis Lua 原子计数，key 含接口与用户/IP，TTL 与窗口对齐），配置经 Redis Pub/Sub 广播刷新（版本号防旧配置覆盖），免重启生效；Lua 脚本真实 Redis 实测记录见 `docs/demo/redis-ratelimit-test.txt` |
 
-![架构图](docs/architecture.png)
+![架构图](docs/architecture.svg)
 
 ## 技术栈
 
@@ -55,12 +64,12 @@
 ### 全栈部署（MySQL 8 + Redis + RabbitMQ，prod profile）
 
 ```bash
-export MYSQL_ROOT_PASSWORD=<自定义> MYSQL_PASSWORD=<自定义> JWT_SECRET=<至少32位随机串>
+cp .env.example .env   # 填写数据库/Redis/RabbitMQ 口令、JWT_SECRET、PAY_CALLBACK_SECRET（均 >=32 位）
 docker compose up -d --build
 # 应用 http://localhost:8080 ，RabbitMQ 管理台 http://localhost:15672
 ```
 
-必填环境变量（`MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`JWT_SECRET`、`PAY_CALLBACK_SECRET`）未设置时 compose 直接报错退出（fail-fast），不使用默认口令。MySQL 建表与种子脚本为 `db-schema-mysql.sql`；存量数据卷升级新字段的 ALTER 说明在该文件头部注释，种子数据建议清卷重建后导入。
+必填环境变量（`MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`REDIS_PASSWORD`、`RABBITMQ_USER`、`RABBITMQ_PASSWORD`、`JWT_SECRET`、`PAY_CALLBACK_SECRET`）未设置时 compose 直接报错退出（fail-fast），不使用默认口令。Dockerfile 采用多阶段构建（Node 20 构建前端 → Maven 打包 → JRE 17 非 root 用户运行）。MySQL 首次启动自动挂载 `db-schema-mysql.sql` 建表；生产环境默认关闭 `spring.sql.init` 避免重启灌入默认口令账号（演示环境可显式设置 `SPRING_SQL_INIT_MODE=always`）。
 
 前端开发模式：`cd frontend && npm ci && npm run dev`（5173 端口，`/api` 代理到 8080；接口基址可经 `VITE_API_BASE_URL` 配置，见 `frontend/.env.example`）。前端工程命令：`npm run typecheck`（vue-tsc strict）、`npm run lint`（ESLint flat）、`npm run format:check`（Prettier）、`npm test`（Vitest）、`npm run build`（产物输出到后端 `src/main/resources/static`）。CI 见 `.github/workflows/ci.yml`（后端 `mvn test` + 前端 typecheck/lint/format/test/build）。
 
@@ -89,7 +98,7 @@ docker compose up -d --build
 ## 测试
 
 ```bash
-mvn test              # 后端 53 个用例
+mvn test              # 后端 54 个用例
 cd frontend
 npm run typecheck     # vue-tsc strict，零错误
 npm run lint          # ESLint flat，零 error（含禁 any / 禁 v-html）
@@ -97,13 +106,13 @@ npm test              # Vitest 34 个用例（工具/校验/目录筛选/路由�
 npm run build
 ```
 
-覆盖：规则引擎各策略与价格校验拦截、人群过滤、异步加载与串行一致、试算 → 锁单 → 支付 → 查单、重复提交幂等、20 线程抢 5 库存不超卖、超时关单回补与迟到支付补偿、取消 / 退款状态机、消息重复消费幂等与重试进死信、补偿重发、越权访问拦截、健康检查不外露内部模式、搜索 / 分类 / 分页、收货信息校验、CORS 白名单、BCrypt 与存量哈希升级、限流超阈值 429 / 动态改阈值生效 / 黑名单 403、支付回调验签（伪造签名/金额篡改/过期时间戳拒绝、重复回调幂等、关单后补偿）、JWT 吊销（登出/改密/禁用后旧 token 失效）、限流计数边界（恰好阈值/窗口重置/黑名单）、链路 ID 与管理员指标数值、关键索引与批量查询、管理员用户列表不外露密码哈希。
+覆盖：规则引擎各策略与价格校验拦截、人群过滤、异步加载与串行一致、试算 → 锁单 → 支付 → 查单、重复提交幂等、20 线程抢 5 库存不超卖、超时关单回补与迟到支付补偿、取消 / 退款状态机、消息重复消费幂等与重试进死信、补偿重发、越权访问拦截、健康检查不外露内部模式、搜索 / 分类 / 分页、收货信息校验、CORS 白名单、BCrypt 与存量哈希升级、限流超阈值 429 / 动态改阈值生效 / 黑名单 403、支付回调验签（伪造签名/金额篡改/过期时间戳拒绝、重复回调幂等、关单后补偿、重复支付单自动补偿）、JWT 吊销（登出/改密/禁用后旧 token 失效）、限流计数边界（恰好阈值/窗口重置/黑名单）、链路 ID 与管理员指标数值、关键索引与批量查询、管理员用户列表不外露密码哈希。
 
 页面截图由 Playwright 真实操作生成：启动应用后运行 `python3 scripts/screenshot_pages.py`，产物在 `docs/demo/pages/`（桌面 11 张 + 移动端 390×844 共 3 张，脚本自动检测横向溢出与控制台错误）。
 
 ## 并发压测（local profile）
 
-`python3 scripts/stress_lock_order.py`（仅标准库）：分档并发抢限量库存并校验不超卖与库存等式。2026-12-25 云端实测（local profile、H2 + 进程内组件、4 核 7.8GiB）：
+`python3 scripts/stress_lock_order.py`（仅标准库）：分档并发抢限量库存并校验不超卖与库存等式。2026-12-25 基准实测（local profile、H2 + 进程内组件、4 核 7.8GiB Linux）：
 
 | 并发 | 请求 | 库存 | 成功 | 库存不足 | 429 | 吞吐 | P50 | P95 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -111,7 +120,7 @@ npm run build
 | 50 | 100 | 50 | 50 | 50 | 0 | 267 req/s | 140ms | 345ms |
 | 100 | 200 | 100 | 100 | 100 | 0 | 267 req/s | 287ms | 638ms |
 
-每档成功数恰等于库存、库存等式（可用+锁定+已售=总量）成立。压测前经管理接口调高限流阈值并使用独立用户隔离限流因素，测后恢复。数字仅代表本机 local profile 的相对表现，不能外推为生产环境（MySQL/Redis/RabbitMQ）性能；完整报告与解读见 `docs/demo/stress-result.md`。面试追问与答法见 `docs/面试追问手册.md`（32 题，含前端工程化追问）。
+每档成功数恰等于库存、库存等式（可用+锁定+已售=总量）成立。压测前经管理接口调高限流阈值并使用独立用户隔离限流因素，测后恢复。数字仅代表 local profile 的相对表现，不能外推为生产环境（MySQL/Redis/RabbitMQ）性能；完整报告与解读见 `docs/demo/stress-result.md`。
 
 ## 目录结构
 
@@ -140,9 +149,10 @@ docker-compose.yml        MySQL / Redis / RabbitMQ / 应用全栈编排
 ## 已知限制（如实说明）
 
 - 支付渠道为本地仿真：收银台确认时由服务端按渠道签名规范生成回调报文，验签链路真实（HMAC-SHA256 验签、±5 分钟时间戳防重放、金额/订单号核对、重复回调幂等、关单后回调退款补偿）；接真实渠道时只需把渠道通知转发到 `POST /api/pay/callback` 并注入 `PAY_CALLBACK_SECRET`。
-- `local` profile 的库存 / 消息 / 配置通道为进程内实现（原子语义与真实中间件对齐），用于无中间件环境运行与自动化测试；`prod` profile 切换为真实 Redis / RabbitMQ / MySQL。云端环境因容器与网络策略限制，真实中间件的 Java 客户端链路需在本机 `docker compose` 验证（Lua 脚本已在真实 Redis 上单独实测）。
+- `local` profile 的库存 / 消息 / 配置通道为进程内实现（原子语义与真实中间件对齐），用于无中间件环境运行与自动化测试；`prod` profile 切换为真实 Redis / RabbitMQ / MySQL。真实中间件的 Java 客户端全链路需在部署机通过 `docker compose` 验证（限流 Lua 脚本已在真实 Redis 上单独实测，见 `docs/demo/redis-ratelimit-test.txt`）。
 - 限流计数 local 为内存实现、prod 为 Redis Lua 多实例共享计数。JWT 已支持吊销：登出 jti 黑名单（local 内存 / prod Redis）、改密码与管理员禁用递增 token 版本号使旧 token 立即失效。
 - 单体应用未拆微服务；活动种子时间为初始化时刻相对生成，长期运行的旧库活动会自然过期并被下单校验拦截。
 - 限流拦截累计数为单进程计数（多实例需指标聚合）；数据看板为查库聚合，未接 Prometheus 等监控系统。
-- 无发货/物流履约状态机；Redis 预扣与 DB 库存之间无自动对账任务（崩溃窗口靠用户标记过期兜底，DB 为最终账本）。
-- 前端路由为 hash 模式（后端单端口静态托管无 SPA history 回退，且兼容既有 `#/activities` 链接）；JWT 存 localStorage（后端为 Bearer 模式、无 Cookie 会话接口），靠不用 v-html + Vue 转义 + 商品图地址白名单控制 XSS 面，token 24h 过期且登出/改密/禁用可吊销。引入 Element Plus 后包体积上升（见自检报告），已用路由懒加载、弹窗异步加载、按需组件与样式分包控制首屏；管理端分包不进首屏。
+- 无发货/物流履约状态机；Redis 预扣与 DB 库存之间无自动对账任务（标记 TTL 24 小时，超期退款场景靠 DB 最终账本与后续对账任务兜底）。
+- 前端路由为 hash 模式（后端单端口静态托管无 SPA history 回退，且兼容既有 `#/activities` 链接）；JWT 存 localStorage（后端为 Bearer 模式、无 Cookie 会话接口），靠不用 v-html + Vue 转义 + 商品图地址白名单控制 XSS 面，token 24h 过期且登出/改密/禁用可吊销。引入 Element Plus 后已用路由懒加载、弹窗异步加载、按需组件与样式分包控制首屏；管理端分包不进首屏。
+- 演示截图中的 `09-admin-dashboard.png` 为新库初始化后未下单状态；下单后管理端看板会实时聚合订单分布与支付成功率。

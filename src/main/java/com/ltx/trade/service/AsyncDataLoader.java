@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
  */
 @Service
 public class AsyncDataLoader {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AsyncDataLoader.class);
     private final TradeRepository repo;
     private final Executor executor;
     public AsyncDataLoader(TradeRepository repo, @Qualifier("dataLoadExecutor") Executor executor) {
@@ -31,11 +32,24 @@ public class AsyncDataLoader {
         try {
             CompletableFuture.allOf(fu, fa, fp, fs).get(3, TimeUnit.SECONDS);
             return new Loaded(fu.join(), fa.join(), fp.join(), fs.join());
-        } catch (BizException e) { throw e; }
-        catch (Exception e) {
+        } catch (BizException e) {
+            cancelAll(fu, fa, fp, fs);
+            throw e;
+        } catch (InterruptedException e) {
+            cancelAll(fu, fa, fp, fs);
+            Thread.currentThread().interrupt();
+            throw new BizException(500, "数据加载被中断，请稍后重试");
+        } catch (Exception e) {
+            cancelAll(fu, fa, fp, fs);
             Throwable cause = e.getCause();
             if (cause instanceof BizException be) throw be;
+            log.warn("并行加载数据失败 userId={} activityId={}", userId, activityId, e);
             throw new BizException(500, "数据加载失败，请稍后重试");
+        }
+    }
+    private static void cancelAll(CompletableFuture<?>... futures) {
+        for (CompletableFuture<?> f : futures) {
+            if (!f.isDone()) f.cancel(true);
         }
     }
     public Loaded loadSerial(long userId, long activityId) {

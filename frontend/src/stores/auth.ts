@@ -18,7 +18,7 @@ function readStoredUser(): SessionUser | null {
 /**
  * 登录态 store。
  * token 存 localStorage：后端为 Bearer JWT（24h 过期、登出/改密/禁用可吊销），
- * 无 Cookie 会话接口；前端以「不用 v-html + Vue 默认转义」控制 XSS 面（见自检报告）。
+ * 无 Cookie 会话接口；前端以「不用 v-html + Vue 默认转义 + 图片地址白名单」控制 XSS 面。
  */
 export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem(TOKEN_KEY) || '')

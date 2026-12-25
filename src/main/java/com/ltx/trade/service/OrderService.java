@@ -97,7 +97,7 @@ public class OrderService {
                         trial.originalAmount(), trial.discountAmount(), trial.payAmount(), "LOCKED", "FORMING",
                         null, LocalDateTime.now().plusMinutes(expireMinutes), LocalDateTime.now(),
                         rcv.name(), rcv.phone(), rcv.address());
-                long id = repo.insertOrder(o);
+                repo.insertOrder(o);
                 repo.incrementJoined(activityId, quantity);
                 repo.insertEvent(orderNo, "ORDER_LOCKED",
                         "订单已锁定，应付 " + yuan(trial.payAmount()) + "，优惠规则：" + ruleName(trial.appliedRule()));
@@ -105,7 +105,11 @@ public class OrderService {
                         Map.of("orderNo", orderNo, "userId", userId, "payAmount", trial.payAmount()));
                 return repo.findOrderByNo(orderNo).orElseThrow();
             });
-            refreshGroupStatus(activityId);
+            try {
+                refreshGroupStatus(activityId);
+            } catch (RuntimeException ex) {
+                log.warn("event=group_status_refresh_failed activityId={} orderNo={}", activityId, orderNo, ex);
+            }
             log.info("event=order_locked orderNo={} userId={} activityId={} payAmount={} result=LOCKED", orderNo, userId, activityId, trial.payAmount());
             return repo.findOrderByNo(orderNo).orElse(order);
         } catch (DuplicateKeyException e) {
@@ -141,8 +145,13 @@ public class OrderService {
         Order o = repo.findOrderByNo(orderNo).orElseThrow(() -> BizException.notFound("订单不存在"));
         if ("PAID".equals(o.status())) return o;
         if (!success) {
-            if (repo.transitOrder(orderNo, "LOCKED", "PAY_FAILED", payChannel) == 1) {
-                releaseLocked(o, "PAY_FAILED", "支付未完成，订单已关闭，库存已释放");
+            Boolean failedNow = tx.execute(s -> {
+                if (repo.transitOrder(orderNo, "LOCKED", "PAY_FAILED", payChannel) != 1) return false;
+                releaseLockedInTx(o, "PAY_FAILED", "支付未完成，订单已关闭，库存已释放");
+                return true;
+            });
+            if (Boolean.TRUE.equals(failedNow)) {
+                afterReleaseLocked(o);
                 log.info("event=pay_failed orderNo={} channel={} result=PAY_FAILED", orderNo, payChannel);
             }
             return repo.findOrderByNo(orderNo).orElseThrow();
@@ -185,9 +194,14 @@ public class OrderService {
         if (o.userId() != userId) throw BizException.forbidden("无权操作他人订单");
         if ("CANCELLED".equals(o.status())) return o;
         if ("PAID".equals(o.status())) throw BizException.conflict("订单已支付，如需退单请申请退款");
-        if (repo.transitOrder(orderNo, "LOCKED", "CANCELLED", null) == 1) {
-            releaseLocked(o, "ORDER_CANCELLED", "用户取消订单，库存已回补");
-            log.info("订单已取消 orderNo={} userId={}", orderNo, userId);
+        Boolean cancelledNow = tx.execute(s -> {
+            if (repo.transitOrder(orderNo, "LOCKED", "CANCELLED", null) != 1) return false;
+            releaseLockedInTx(o, "ORDER_CANCELLED", "用户取消订单，库存已回补");
+            return true;
+        });
+        if (Boolean.TRUE.equals(cancelledNow)) {
+            afterReleaseLocked(o);
+            log.info("event=order_cancelled orderNo={} userId={} result=CANCELLED", orderNo, userId);
             return repo.findOrderByNo(orderNo).orElseThrow();
         }
         Order cur = repo.findOrderByNo(orderNo).orElseThrow();
@@ -216,12 +230,26 @@ public class OrderService {
         if ("LOCKED".equals(o.status())) throw BizException.conflict("订单尚未支付，可直接取消订单");
         throw BizException.conflict("当前状态不可退款：" + o.status());
     }
-    /** 超时关单：扫描过期 LOCKED 订单，条件流转后释放库存。定时任务与测试共用。 */
+    /** 重复支付补偿记录（在调用方事务内执行）：另一张支付单已完成支付时登记补偿事件与 outbox。 */
+    public void recordDuplicatePayCompensation(String orderNo, String paymentNo, String channel, long amount) {
+        repo.insertEvent(orderNo, "DUPLICATE_PAY_COMPENSATION",
+                "检测到重复支付（支付单 " + paymentNo + "），已触发原路退款补偿");
+        messages.enqueue("REFUND_COMPENSATION", orderNo,
+                Map.of("orderNo", orderNo, "paymentNo", paymentNo, "reason", "DUPLICATE_PAYMENT", "amount", amount));
+        log.warn("event=duplicate_pay_compensated orderNo={} paymentNo={} channel={} amount={} result=COMPENSATED",
+                orderNo, paymentNo, channel, amount);
+    }
+    /** 超时关单：扫描过期 LOCKED 订单，状态流转与 DB 库存回补同事务执行。定时任务与测试共用。 */
     public int closeExpiredOrders(LocalDateTime now) {
         int closed = 0;
         for (Order o : repo.findExpiredLocked(now)) {
-            if (repo.transitOrder(o.orderNo(), "LOCKED", "CLOSED_TIMEOUT", null) == 1) {
-                releaseLocked(o, "ORDER_TIMEOUT_CLOSED", "超时未支付，订单已自动关闭，库存已回补");
+            Boolean closedNow = tx.execute(s -> {
+                if (repo.transitOrder(o.orderNo(), "LOCKED", "CLOSED_TIMEOUT", null) != 1) return false;
+                releaseLockedInTx(o, "ORDER_TIMEOUT_CLOSED", "超时未支付，订单已自动关闭，库存已回补");
+                return true;
+            });
+            if (Boolean.TRUE.equals(closedNow)) {
+                afterReleaseLocked(o);
                 log.info("event=order_timeout_closed orderNo={} result=CLOSED_TIMEOUT", o.orderNo());
                 closed++;
             }
@@ -233,15 +261,23 @@ public class OrderService {
         int n = closeExpiredOrders(LocalDateTime.now());
         if (n > 0) log.info("超时关单 {} 单", n);
     }
-    private void releaseLocked(Order o, String event, String detail) {
-        tx.executeWithoutResult(s -> {
-            repo.releaseStockDb(o.activityId(), o.quantity());
-            repo.incrementJoined(o.activityId(), -o.quantity());
-            repo.insertEvent(o.orderNo(), event, detail);
-            messages.enqueue(event, o.orderNo(), Map.of("orderNo", o.orderNo()));
-        });
-        stockGateway.release(o.activityId(), o.userId(), o.quantity());
-        refreshGroupStatus(o.activityId());
+    private void releaseLockedInTx(Order o, String event, String detail) {
+        repo.releaseStockDb(o.activityId(), o.quantity());
+        repo.incrementJoined(o.activityId(), -o.quantity());
+        repo.insertEvent(o.orderNo(), event, detail);
+        messages.enqueue(event, o.orderNo(), Map.of("orderNo", o.orderNo()));
+    }
+    private void afterReleaseLocked(Order o) {
+        try {
+            stockGateway.release(o.activityId(), o.userId(), o.quantity());
+        } catch (RuntimeException ex) {
+            log.warn("event=stock_gateway_release_failed orderNo={} activityId={}", o.orderNo(), o.activityId(), ex);
+        }
+        try {
+            refreshGroupStatus(o.activityId());
+        } catch (RuntimeException ex) {
+            log.warn("event=group_status_refresh_failed activityId={} orderNo={}", o.activityId(), o.orderNo(), ex);
+        }
     }
     private void refreshGroupStatus(long activityId) {
         repo.findActivity(activityId).ifPresent(a -> {

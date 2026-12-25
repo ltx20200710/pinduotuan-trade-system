@@ -5,8 +5,10 @@ spring:
     password: ${MYSQL_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
   sql:
+    # 生产环境禁止每次启动自动灌入种子账号/测试数据；首次建表由 docker-compose 挂载 db-schema-mysql.sql 完成。
+    # 如需演示环境初始化种子，可显式设置 SPRING_SQL_INIT_MODE=always。
     init:
-      mode: always
+      mode: ${SPRING_SQL_INIT_MODE:never}
       schema-locations: classpath:db/schema.sql
       data-locations: classpath:db/data.sql
   autoconfigure:
@@ -19,8 +21,8 @@ spring:
   rabbitmq:
     host: ${RABBITMQ_HOST:rabbitmq}
     port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
+    username: ${RABBITMQ_USER:}
+    password: ${RABBITMQ_PASSWORD:}
     publisher-confirm-type: correlated
     publisher-returns: true
     listener:

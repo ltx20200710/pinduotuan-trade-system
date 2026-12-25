@@ -34,8 +34,13 @@ public final class JwtUtil {
     }
     public static Claims parse(String secret, String token) {
         try {
+            if (token == null || token.length() > 4096) return null;
             String[] p = token.split("\\.");
-            if (p.length != 3 || !MessageDigestEquals.equals(sign(secret, p[0] + "." + p[1]), p[2])) return null;
+            if (p.length != 3) return null;
+            // 固定校验 alg=HS256，拒绝 alg=none / 算法混淆类 token
+            String headerJson = new String(Base64.getUrlDecoder().decode(p[0]), StandardCharsets.UTF_8);
+            if (!"HS256".equals(extractOrNull(headerJson, "\"alg\"\\s*:\\s*\"([^\"]+)\""))) return null;
+            if (!MessageDigestEquals.equals(sign(secret, p[0] + "." + p[1]), p[2])) return null;
             String json = new String(Base64.getUrlDecoder().decode(p[1]), StandardCharsets.UTF_8);
             long exp = Long.parseLong(extract(json, "\"exp\":(\\d+)"));
             if (exp < Instant.now().getEpochSecond()) return null;

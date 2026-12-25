@@ -136,9 +136,16 @@ public class PaymentService {
         if (!"CREATED".equals(p.status()))
             throw BizException.conflict("支付单状态不可流转：" + p.status());
         CallbackResult settled = tx.execute(s -> {
+            Order before = orders.detail(p.orderNo());
             // 先占支付单状态机（条件更新），并发重复回调只有一个能进入落账
             String target = success ? "PAID" : "FAILED";
             if (repo.transitPayment(p.paymentNo(), target, cb.channelTxnNo()) != 1) return null;
+            // 若另一张支付单已完成支付（或已退款/已补偿），本张重复支付单立即走退款补偿，避免重复扣款
+            if (success && Set.of("PAID", "REFUNDED", "COMPENSATED").contains(before.status())) {
+                repo.markPaymentCompensated(p.paymentNo());
+                orders.recordDuplicatePayCompensation(p.orderNo(), p.paymentNo(), p.channel(), p.amount());
+                return new CallbackResult(p.paymentNo(), p.orderNo(), "COMPENSATED", before.status());
+            }
             Order o = orders.payCallback(p.orderNo(), success, p.channel());
             if (success && "COMPENSATED".equals(o.status())) {
                 // 关单后回调：订单已走退款补偿，支付单同步记 COMPENSATED

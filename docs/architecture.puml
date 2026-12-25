@@ -29,7 +29,7 @@ rectangle "库存网关 StockGateway\nLua原子预扣+用户标记\n本地内存
 rectangle "消息可靠性\n本地消息表outbox+生产者确认\n幂等消费/重试/死信/补偿扫描" as MQ
 rectangle "动态限流\n@RateLimit + AOP\nPub/Sub刷新阈值与黑名单" as LIMIT
 database "MySQL 8 / H2(MySQL模式)\n用户/商品/活动/订单/库存\n本地消息/死信/事件" as DB
-queue "RabbitMQ (prod)\n本地Broker (云端替代)" as RABBIT
+queue "RabbitMQ (prod)\n本地 Broker (local)" as RABBIT
 rectangle "Redis (prod)\n库存Lua / 配置PubSub" as REDIS
 
 FE --> BE : HTTP /api

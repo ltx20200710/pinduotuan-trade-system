@@ -41,6 +41,12 @@ class RateLimitCounterTest {
         assertTrue(counter.tryAcquire("create-order:alice", 1, 60), "不同接口互不影响");
         assertTrue(counter.tryAcquire("trial:ip:127.0.0.1", 1, 60));
     }
+    private static RateLimit rateLimit(String key) {
+        return new RateLimit() {
+            public String key() { return key; }
+            public Class<? extends java.lang.annotation.Annotation> annotationType() { return RateLimit.class; }
+        };
+    }
     @Test void blacklistRejectedAndCounted() throws Throwable {
         RateLimitConfig config = new RateLimitConfig(100, 60);
         config.apply(100, 60, Set.of("baduser"), 1);
@@ -48,8 +54,7 @@ class RateLimitCounterTest {
         HttpServletRequest req = mock(HttpServletRequest.class);
         when(req.getAttribute("username")).thenReturn("baduser");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(req));
-        RateLimit ann = mock(RateLimit.class);
-        when(ann.key()).thenReturn("trial");
+        RateLimit ann = rateLimit("trial");
         ProceedingJoinPoint pjp = mock(ProceedingJoinPoint.class);
         BizException e = assertThrows(BizException.class, () -> aspect.around(pjp, ann));
         assertEquals(403, e.getCode());
@@ -67,8 +72,7 @@ class RateLimitCounterTest {
         HttpServletRequest req = mock(HttpServletRequest.class);
         when(req.getAttribute("username")).thenReturn("user");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(req));
-        RateLimit ann = mock(RateLimit.class);
-        when(ann.key()).thenReturn("trial");
+        RateLimit ann = rateLimit("trial");
         ProceedingJoinPoint pjp = mock(ProceedingJoinPoint.class);
         when(pjp.proceed()).thenReturn("ok");
         assertEquals("ok", aspect.around(pjp, ann));

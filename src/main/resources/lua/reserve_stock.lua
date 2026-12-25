@@ -4,6 +4,7 @@ local stock = tonumber(redis.call('GET', KEYS[1]) or '-1')
 if stock < 0 then return -2 end
 if redis.call('EXISTS', KEYS[2]) == 1 then return -3 end
 local qty = tonumber(ARGV[1])
+if not qty or qty <= 0 then return -1 end
 if stock < qty then return -1 end
 redis.call('DECRBY', KEYS[1], qty)
 redis.call('SET', KEYS[2], '1', 'EX', tonumber(ARGV[2]))

@@ -158,6 +158,30 @@ class PaymentCallbackTest {
         BizException e = assertThrows(BizException.class, () -> payments.confirmPaymentByNo(uid, p2.paymentNo(), true));
         assertEquals(403, e.getCode());
     }
+    @Test void duplicatePaymentOrderCompensated() throws Exception {
+        long uid = newUser(); Activity a = newActivity(3);
+        Order o = lockedOrder(uid, a);
+        PaymentOrder p1 = payments.createPayment(uid, o.orderNo(), "WECHAT");
+        PaymentOrder p2 = payments.createPayment(uid, o.orderNo(), "ALIPAY");
+        long ts = Instant.now().getEpochSecond();
+        // 第一张支付单正常落账
+        mvc.perform(post("/api/pay/callback").contentType(MediaType.APPLICATION_JSON)
+                        .content(signedJson(p1, p1.amount(), "SUCCESS", ts)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.data.orderStatus").value("PAID"));
+        // 第二张支付单迟到支付成功 -> 自动标记 COMPENSATED 触发退款补偿，不双记 PAID
+        mvc.perform(post("/api/pay/callback").contentType(MediaType.APPLICATION_JSON)
+                        .content(signedJson(p2, p2.amount(), "SUCCESS", ts)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentStatus").value("COMPENSATED"))
+                .andExpect(jsonPath("$.data.orderStatus").value("PAID"));
+        assertEquals("PAID", repo.findPaymentByNo(p1.paymentNo()).orElseThrow().status());
+        assertEquals("COMPENSATED", repo.findPaymentByNo(p2.paymentNo()).orElseThrow().status());
+        assertEquals(1, catalog.stock(a.id()).soldStock(), "重复支付单不得重复扣库存");
+        assertTrue(repo.listEvents(o.orderNo()).stream()
+                .anyMatch(e -> e.eventType().equals("DUPLICATE_PAY_COMPENSATION")));
+    }
     @Test void payCallbackSecretFailFastInProd() {
         var prod = new MockEnvironment(); prod.setActiveProfiles("prod");
         assertThrows(IllegalStateException.class, () -> new PaymentService(repo, orders, tm, "", prod));
