@@ -299,8 +299,13 @@ public class TradeRepository {
         jdbc.update("DELETE FROM dead_letter WHERE message_id=?", messageId);
     }
     public boolean tryMarkConsumed(String messageId) {
-        try { jdbc.update("INSERT INTO consumed_message(message_id) VALUES(?)", messageId); return true; }
-        catch (Exception e) { return false; }
+        try {
+            jdbc.update("INSERT INTO consumed_message(message_id) VALUES(?)", messageId);
+            return true;
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            // 仅主键冲突视为重复消息；数据库断连等异常必须抛出，防止消息被误跳过导致丢失
+            return false;
+        }
     }
     public void unmarkConsumed(String messageId) { jdbc.update("DELETE FROM consumed_message WHERE message_id=?", messageId); }
     public void insertDeadLetter(String messageId, String topic, String payload, String reason) {
@@ -354,7 +359,10 @@ public class TradeRepository {
     public java.util.Map<String, Long> countOrdersByStatus() { return countByStatus("trade_order"); }
     public java.util.Map<String, Long> countPaymentsByStatus() { return countByStatus("payment_order"); }
     public java.util.Map<String, Long> countMessagesByStatus() { return countByStatus("local_message"); }
+    private static final java.util.Set<String> STATUS_TABLES =
+            java.util.Set.of("trade_order", "payment_order", "local_message");
     private java.util.Map<String, Long> countByStatus(String table) {
+        if (!STATUS_TABLES.contains(table)) throw new IllegalArgumentException("非法统计表名: " + table);
         java.util.Map<String, Long> m = new java.util.LinkedHashMap<>();
         jdbc.query("SELECT status, COUNT(*) AS n FROM " + table + " GROUP BY status",
                 rs -> { m.put(rs.getString("status"), rs.getLong("n")); });

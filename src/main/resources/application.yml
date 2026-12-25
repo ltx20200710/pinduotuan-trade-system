@@ -36,6 +36,10 @@ trade:
   message:
     max-retry: 3
     dispatch-enabled: true
+  reconcile:
+    enabled: true
+    interval-ms: 300000
+    initial-delay-ms: 60000
   ratelimit:
     threshold: 60
     window-seconds: 60

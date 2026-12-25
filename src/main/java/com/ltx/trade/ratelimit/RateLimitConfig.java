@@ -15,6 +15,8 @@ import java.util.concurrent.atomic.AtomicLong;
 @Component
 public class RateLimitConfig {
     private static final Logger log = LoggerFactory.getLogger(RateLimitConfig.class);
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
     private final AtomicInteger threshold;
     private final AtomicInteger windowSeconds;
     private final AtomicLong version = new AtomicLong(0);
@@ -40,7 +42,7 @@ public class RateLimitConfig {
     }
     public String snapshotJson() {
         try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of(
+            return JSON.writeValueAsString(java.util.Map.of(
                     "threshold", threshold(), "windowSeconds", windowSeconds(),
                     "version", version(), "blacklist", blacklist()));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {

@@ -28,11 +28,11 @@
 - 用户管理：列表、禁用 / 启用（禁用后旧 token 立即失效且不能再登录）
 - 限流阈值与黑名单动态下发，免重启生效
 
-| 活动详情与优惠试算 | 收银台支付 |
+| 管理端数据看板 | 活动详情与优惠试算 |
 |---|---|
-| ![活动详情与优惠试算](docs/demo/pages/03-trial-order.png) | ![收银台](docs/demo/pages/08-cashier.png) |
-| 我的订单 | 管理端限流配置 |
-| ![我的订单](docs/demo/pages/04-my-orders.png) | ![管理端限流配置](docs/demo/pages/06-admin-ratelimit.png) |
+| ![管理端数据看板](docs/demo/pages/09-admin-dashboard.png) | ![活动详情与优惠试算](docs/demo/pages/03-trial-order.png) |
+| 收银台支付 | 管理端限流配置 |
+| ![收银台](docs/demo/pages/08-cashier.png) | ![管理端限流配置](docs/demo/pages/06-admin-ratelimit.png) |
 
 ## 核心设计
 
@@ -92,13 +92,13 @@ docker compose up -d --build
 | 认证 | `POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout`（吊销当前 token）、`POST /api/auth/change-password`（返回新 token）、`GET /api/admin/users`、`PUT /api/admin/users/{id}/disable|enable` |
 | 商品活动 | `GET /api/products[/{id}]`、`GET /api/activities[/{id}]` |
 | 交易 | `POST /api/trade/trial`、`POST /api/trade/orders`、`POST /api/trade/orders/{orderNo}/pay`（建支付单+回调验签落账）、`POST /api/trade/orders/{orderNo}/payments` + `POST /api/trade/payments/{paymentNo}/confirm`（两步支付）、`POST /api/pay/callback`（渠道回调验签）、`POST /api/orders/{id}/cancel`、`POST /api/orders/{id}/refund`、`GET /api/trade/orders/mine`、`GET /api/trade/orders/{orderNo}` |
-| 管理 | 商品 / 活动 CRUD、补货、订单与库存查询、限流配置 `GET/PUT /api/admin/ratelimit`、消息与死信、运行模式 `GET /api/admin/system`、运行指标 `GET /api/admin/metrics`（订单状态分布/今日订单量/支付成功率/死信数/限流拦截累计） |
+| 限流/对账 | 动态限流 `GET/PUT /api/admin/ratelimit`、库存对账 `POST /api/admin/stock/reconcile?fix=true`（校验 DB 库存等式与网关偏差并可选以 DB 为准校准）、消息与死信、运行模式 `GET /api/admin/system`、运行指标 `GET /api/admin/metrics` |
 | 健康检查 | `GET /api/health`（仅返回存活状态，内部组件模式仅管理员可见）；所有响应回写 `X-Request-Id` 链路 ID，日志 pattern 带 requestId，关键业务事件结构化日志（event=order_locked/pay_settled/refund_compensation/dead_letter 等） |
 
 ## 测试
 
 ```bash
-mvn test              # 后端 54 个用例
+mvn test              # 后端 55 个用例
 cd frontend
 npm run typecheck     # vue-tsc strict，零错误
 npm run lint          # ESLint flat，零 error（含禁 any / 禁 v-html）
@@ -153,6 +153,6 @@ docker-compose.yml        MySQL / Redis / RabbitMQ / 应用全栈编排
 - 限流计数 local 为内存实现、prod 为 Redis Lua 多实例共享计数。JWT 已支持吊销：登出 jti 黑名单（local 内存 / prod Redis）、改密码与管理员禁用递增 token 版本号使旧 token 立即失效。
 - 单体应用未拆微服务；活动种子时间为初始化时刻相对生成，长期运行的旧库活动会自然过期并被下单校验拦截。
 - 限流拦截累计数为单进程计数（多实例需指标聚合）；数据看板为查库聚合，未接 Prometheus 等监控系统。
-- 无发货/物流履约状态机；Redis 预扣与 DB 库存之间无自动对账任务（标记 TTL 24 小时，超期退款场景靠 DB 最终账本与后续对账任务兜底）。
+- 无发货/物流履约状态机；已提供 `ReconciliationService` 定时巡检与管理员手动对账接口 `POST /api/admin/stock/reconcile?fix=true`（校验 DB 库存等式与缓存网关偏差，支持以 DB 最终账本校准）。
+- 演进路线（生产大规模流量）：① 将固定窗口限流升级为 Redis Lua 令牌桶/滑动窗口并加配置中心定时对账；② 接入 Micrometer + Prometheus + Grafana + OpenTelemetry；③ 接入 Canal/Binlog 或事务消息（RocketMQ）与真实支付渠道通知；④ 增加分布式锁/分库分表路由与发货履约状态机。
 - 前端路由为 hash 模式（后端单端口静态托管无 SPA history 回退，且兼容既有 `#/activities` 链接）；JWT 存 localStorage（后端为 Bearer 模式、无 Cookie 会话接口），靠不用 v-html + Vue 转义 + 商品图地址白名单控制 XSS 面，token 24h 过期且登出/改密/禁用可吊销。引入 Element Plus 后已用路由懒加载、弹窗异步加载、按需组件与样式分包控制首屏；管理端分包不进首屏。
-- 演示截图中的 `09-admin-dashboard.png` 为新库初始化后未下单状态；下单后管理端看板会实时聚合订单分布与支付成功率。
