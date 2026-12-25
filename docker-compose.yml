@@ -1,9 +1,6 @@
-# 全栈部署：MySQL 8 + Redis + RabbitMQ + 应用（前端由后端静态托管）
-# 使用前请设置以下环境变量（未设置将直接报错退出，不使用弱默认口令）：
-#   MYSQL_ROOT_PASSWORD、MYSQL_PASSWORD、REDIS_PASSWORD、
-#   RABBITMQ_USER、RABBITMQ_PASSWORD、JWT_SECRET(>=32位)、PAY_CALLBACK_SECRET(>=32位)
-# 然后执行：docker compose up -d --build
-# 访问：http://localhost:8080（RabbitMQ 管理台：http://localhost:15672）
+# 全栈部署：MySQL 8 + Redis + RabbitMQ + 应用（前端由后端静态托管，表结构由 Flyway 自动版本化迁移）
+# 可选监控栈：docker compose --profile monitoring up -d --build（额外启动 Prometheus 9090 + Grafana 3000）
+# 使用前请先 cp .env.example .env 并填写全部必填密码与密钥（未设置将 fail-fast 退出）。
 services:
   mysql:
     image: mysql:8.0
@@ -18,7 +15,6 @@ services:
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
       - pinduotuan-mysql:/var/lib/mysql
-      - ./db-schema-mysql.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
@@ -93,6 +89,26 @@ services:
       timeout: 3s
       retries: 12
       start_period: 30s
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - app
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   pinduotuan-mysql:

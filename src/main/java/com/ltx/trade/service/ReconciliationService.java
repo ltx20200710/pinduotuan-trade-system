@@ -25,6 +25,8 @@ public class ReconciliationService {
     private final TradeRepository repo;
     private final StockGateway stockGateway;
     private final boolean enabled;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ltx.trade.config.TradeMetrics metrics;
 
     public ReconciliationService(TradeRepository repo, StockGateway stockGateway,
                                  @Value("${trade.reconcile.enabled:true}") boolean enabled) {
@@ -70,6 +72,7 @@ public class ReconciliationService {
                         s.lockedStock(), s.soldStock(), gw, eqOk, gwMatch, fixed));
             }
         }
+        if (metrics != null) metrics.setReconcileMismatchCount(mismatches.size());
         return new Report(LocalDateTime.now().toString(), stockGateway.mode(),
                 stocks.size(), mismatches.size(), eqBroken, fixedCount, mismatches);
     }

@@ -18,12 +18,15 @@ const MODE_LABEL: Record<string, string> = {
   'local-broker': '本地消息队列',
   'local-event-bus': '本地事件总线',
   'redis-pubsub': 'Redis Pub/Sub',
+  'redis-pubsub+sync': 'Redis Pub/Sub + 定时对账',
   redis: 'Redis',
   mysql: 'MySQL',
   h2: 'H2 数据库',
   rabbitmq: 'RabbitMQ',
   local: '本地通道',
   'in-memory': '本地内存计数',
+  'in-memory-sliding': '本地滑动窗口',
+  'redis-lua-sliding': 'Redis Lua 滑动窗口',
 }
 
 function modeLabel(v: string | null | undefined): string {

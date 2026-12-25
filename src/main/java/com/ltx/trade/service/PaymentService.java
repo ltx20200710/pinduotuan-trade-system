@@ -35,6 +35,8 @@ public class PaymentService {
     private final OrderService orders;
     private final TransactionTemplate tx;
     private final String secret;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ltx.trade.config.TradeMetrics metrics;
     public PaymentService(TradeRepository repo, OrderService orders, PlatformTransactionManager tm,
                           @Value("${trade.pay.callback-secret:}") String configured, Environment env) {
         boolean prod = Set.of(env.getActiveProfiles()).contains("prod")
@@ -157,6 +159,7 @@ public class PaymentService {
         if (settled == null) { // 并发重复回调：对方已落账，幂等返回当前状态
             return result(repo.findPaymentByNo(p.paymentNo()).orElseThrow());
         }
+        if (metrics != null) metrics.recordPaymentCallback(settled.paymentStatus(), p.channel());
         log.info("event=pay_callback_settled paymentNo={} orderNo={} amount={} paymentStatus={} orderStatus={}",
                 settled.paymentNo(), settled.orderNo(), p.amount(), settled.paymentStatus(), settled.orderStatus());
         return settled;

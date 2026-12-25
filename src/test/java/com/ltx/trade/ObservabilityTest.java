@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:obstest;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "trade.message.dispatch-enabled=false", "trade.ratelimit.threshold=10000"})
 @AutoConfigureMockMvc
+@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
 class ObservabilityTest {
     @Autowired MockMvc mvc;
     @Autowired OrderService orders;
@@ -85,6 +86,13 @@ class ObservabilityTest {
         assertEquals(1, d.path("deadLetters").asLong());
         assertTrue(d.path("pendingMessages").asLong() >= 2, "订单/支付 outbox 待投递");
         assertTrue(d.path("rateLimitRejected").isNumber());
-        assertEquals("in-memory", d.path("rateLimitCounterMode").asText());
+        assertEquals("in-memory-sliding", d.path("rateLimitCounterMode").asText());
+    }
+    @Test void prometheusMetricsExposed() throws Exception {
+        MvcResult r = mvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk()).andReturn();
+        String body = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(body.contains("trade_dead_letter_count"), "应暴露死信 Gauge 指标");
+        assertTrue(body.contains("trade_reconcile_mismatch_count"), "应暴露对账偏差 Gauge 指标");
     }
 }

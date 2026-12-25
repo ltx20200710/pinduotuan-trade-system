@@ -33,6 +33,18 @@ class RateLimitCounterTest {
         clock.addAndGet(1); // 到达窗口边界
         assertTrue(counter.tryAcquire("trial:user", 1, 60), "窗口过期后重置放行");
     }
+    @Test void slidingWindowPreventsBoundaryBurst() {
+        AtomicLong clock = new AtomicLong(1_000_000);
+        var counter = new InMemoryRateLimitCounter(clock::get);
+        // t=0 放行 1 次，t=55s 放行 1 次（窗口 60s 内阈值 2 已满）
+        assertTrue(counter.tryAcquire("burst:u", 2, 60));
+        clock.addAndGet(55_000);
+        assertTrue(counter.tryAcquire("burst:u", 2, 60));
+        // t=61s：t=0 的记录已滑出，仅剩 t=55s 的 1 条，故允许 1 条、第 2 条仍被拦（防临界双倍突刺）
+        clock.addAndGet(6_000);
+        assertTrue(counter.tryAcquire("burst:u", 2, 60));
+        assertFalse(counter.tryAcquire("burst:u", 2, 60), "滑动窗口不得在边界放行双倍突发流量");
+    }
     @Test void keysAreIsolatedByApiAndIdentity() {
         var counter = new InMemoryRateLimitCounter(new AtomicLong(1_000_000)::get);
         assertTrue(counter.tryAcquire("trial:alice", 1, 60));

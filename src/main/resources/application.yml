@@ -16,10 +16,12 @@ spring:
     driver-class-name: org.h2.Driver
   sql:
     init:
-      encoding: UTF-8
-      mode: always
-      schema-locations: classpath:db/schema.sql
-      data-locations: classpath:db/data.sql
+      mode: never
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    # local 环境同时执行结构迁移(V1)与演示种子(V2)；prod 仅执行 db/migration
+    locations: classpath:db/migration,classpath:db/seed
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
@@ -27,6 +29,17 @@ spring:
       - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
   jackson:
     default-property-inclusion: non_null
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
 trade:
   # JWT 密钥：通过环境变量 JWT_SECRET 注入；未注入时仅 local 等非生产 profile 使用开发密钥并告警，prod 拒绝启动
   cors:
@@ -43,6 +56,7 @@ trade:
   ratelimit:
     threshold: 60
     window-seconds: 60
+    sync-interval-ms: 30000
   pay:
     # 支付回调密钥：环境变量 PAY_CALLBACK_SECRET 注入；未注入时仅非生产 profile 用开发密钥并告警，prod 拒绝启动
     callback-secret: ${PAY_CALLBACK_SECRET:}

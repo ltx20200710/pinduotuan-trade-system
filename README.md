@@ -40,18 +40,19 @@
 |---|---|
 | 优惠规则引擎 | 责任链三节点（人群过滤 → 优惠计算 → 价格校验）管顺序，策略模式管金额（拼团价 / 百分比再减 / 固定金额再减）；试算返回逐条中文明细，价格校验拦截异常优惠配置 |
 | 异步数据加载 | `CompletableFuture` 并行加载用户 / 活动 / 商品 / 库存，独立有界线程池隔离，3 秒超时与失败取消未完成任务、恢复中断标志；有测试验证与串行结果一致 |
-| 库存与订单一致性 | Redis Lua 脚本原子完成库存判断 + 预扣 + 用户下单标记（含正数数量防线），DB 条件更新做最终校验；`requestId` 幂等、订单状态机条件流转、取消/支付失败/超时关单与 DB 回补同事务、迟到支付与重复支付单自动触发退款补偿 |
-| 消息可靠性 | 本地消息表（outbox）与订单同事务落库，生产者确认、messageId 消费幂等、指数退避重试、超限进死信、定时补偿扫描重发、死信重放 |
-| 动态限流 | 自定义 `@RateLimit` 注解 + AOP 固定窗口 + 黑名单，计数走 `RateLimitCounter` 抽象（local 内存 / prod Redis Lua 原子计数，key 含接口与用户/IP，TTL 与窗口对齐），配置经 Redis Pub/Sub 广播刷新（版本号防旧配置覆盖），免重启生效；Lua 脚本真实 Redis 实测记录见 `docs/demo/redis-ratelimit-test.txt` |
+| 库存与订单一致性 | Redis Lua 脚本原子完成库存判断 + 预扣 + 用户下单标记（含正数数量防线），DB 条件更新做最终校验；`requestId` 幂等、订单状态机条件流转、取消/支付失败/超时关单与 DB 回补同事务、迟到支付与重复支付单自动触发退款补偿；`ReconciliationService` 定时/手动校验 DB 库存等式与网关偏差并支持按 DB 账本校准 |
+| 消息可靠性 | 本地消息表（outbox）与订单同事务落库，生产者确认、messageId 仅按 `DuplicateKeyException` 消费幂等（防 DB 异常误跳过丢消息）、指数退避重试、超限进死信、定时补偿扫描重发、死信重放 |
+| 动态限流 | 自定义 `@RateLimit` 注解 + AOP **滑动窗口**（local 进程内 `ConcurrentHashMap.compute` 原子滑窗 / prod Redis ZSET Lua 原子滑窗，消除固定窗口临界突刺）+ 黑名单；配置经 Redis Pub/Sub 实时广播 + 持久化快照定时版本对账（兜底 Pub/Sub 丢消息与新节点冷启动），免重启生效 |
+| 可观测性与迁移 | Micrometer + Spring Boot Actuator 暴露 `/actuator/prometheus`（锁单耗时 Timer、支付回调/限流拦截 Counter、对账偏差与死信 Gauge），配套 `docker compose --profile monitoring` 一键起 Prometheus + Grafana；Flyway 版本化管理数据库迁移（local 含演示种子，prod 仅结构迁移） |
 
 ![架构图](docs/architecture.svg)
 
 ## 技术栈
 
 - 前端：Vue 3.5 + TypeScript 5.9（strict、vue-tsc 零错误、零 any）+ Vite 6，Vue Router 4 路由懒加载分包（首页/活动/详情/订单/收银台/登录/个人中心/管理端/403/404），Pinia 3 状态管理（auth/catalog/trade/admin/ui 五个 store），Axios 拦截器统一注入 JWT 与链路 ID、解包响应、401 跳登录，Element Plus 2 按需引入（表单/表格/弹窗/分页/消息/骨架屏，主题色对齐品牌红橙）；ESLint flat + Prettier + Vitest，构建产物由后端静态托管、单端口访问，商品图为本地 SVG 资源离线可用
-- 后端：Spring Boot 3.2.5、JDK 17、JdbcTemplate、JWT、BCrypt
-- 数据与中间件：MySQL 8、Redis（Lua 原子脚本 + Pub/Sub）、RabbitMQ（publisher confirm + 手动 ACK + 死信交换机）
-- 部署：Docker Compose 一键全栈；另提供 `local` profile（H2 + 进程内组件，语义对齐）供无中间件环境快速运行与测试
+- 后端：Spring Boot 3.2.5、JDK 17、JdbcTemplate、Flyway、Actuator + Micrometer Prometheus、JWT、BCrypt
+- 数据与中间件：MySQL 8、Redis（ZSET 滑窗与库存 Lua 原子脚本 + Pub/Sub 广播/快照对账）、RabbitMQ（publisher confirm + 手动 ACK + 死信交换机）
+- 部署与监控：Docker Compose 一键全栈（`--profile monitoring` 可选附带 Prometheus + Grafana）；另提供 `local` profile（H2 + 进程内组件，语义对齐）供无中间件环境快速运行与测试
 
 ## 快速启动
 
@@ -66,10 +67,12 @@
 ```bash
 cp .env.example .env   # 填写数据库/Redis/RabbitMQ 口令、JWT_SECRET、PAY_CALLBACK_SECRET（均 >=32 位）
 docker compose up -d --build
+# 如需同时启动 Prometheus (9090) + Grafana (3000) 监控栈：
+# docker compose --profile monitoring up -d --build
 # 应用 http://localhost:8080 ，RabbitMQ 管理台 http://localhost:15672
 ```
 
-必填环境变量（`MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`REDIS_PASSWORD`、`RABBITMQ_USER`、`RABBITMQ_PASSWORD`、`JWT_SECRET`、`PAY_CALLBACK_SECRET`）未设置时 compose 直接报错退出（fail-fast），不使用默认口令。Dockerfile 采用多阶段构建（Node 20 构建前端 → Maven 打包 → JRE 17 非 root 用户运行）。MySQL 首次启动自动挂载 `db-schema-mysql.sql` 建表；生产环境默认关闭 `spring.sql.init` 避免重启灌入默认口令账号（演示环境可显式设置 `SPRING_SQL_INIT_MODE=always`）。
+必填环境变量（`MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`REDIS_PASSWORD`、`RABBITMQ_USER`、`RABBITMQ_PASSWORD`、`JWT_SECRET`、`PAY_CALLBACK_SECRET`）未设置时 compose 直接报错退出（fail-fast），不使用默认口令。Dockerfile 采用多阶段构建（Node 20 构建前端 → Maven 打包 → JRE 17 非 root 用户运行）。数据库表结构由 **Flyway** 自动版本化管理（`db/migration/V1__init_schema.sql`），生产环境仅执行结构迁移、不灌默认口令账号。
 
 前端开发模式：`cd frontend && npm ci && npm run dev`（5173 端口，`/api` 代理到 8080；接口基址可经 `VITE_API_BASE_URL` 配置，见 `frontend/.env.example`）。前端工程命令：`npm run typecheck`（vue-tsc strict）、`npm run lint`（ESLint flat）、`npm run format:check`（Prettier）、`npm test`（Vitest）、`npm run build`（产物输出到后端 `src/main/resources/static`）。CI 见 `.github/workflows/ci.yml`（后端 `mvn test` + 前端 typecheck/lint/format/test/build）。
 
@@ -93,12 +96,12 @@ docker compose up -d --build
 | 商品活动 | `GET /api/products[/{id}]`、`GET /api/activities[/{id}]` |
 | 交易 | `POST /api/trade/trial`、`POST /api/trade/orders`、`POST /api/trade/orders/{orderNo}/pay`（建支付单+回调验签落账）、`POST /api/trade/orders/{orderNo}/payments` + `POST /api/trade/payments/{paymentNo}/confirm`（两步支付）、`POST /api/pay/callback`（渠道回调验签）、`POST /api/orders/{id}/cancel`、`POST /api/orders/{id}/refund`、`GET /api/trade/orders/mine`、`GET /api/trade/orders/{orderNo}` |
 | 限流/对账 | 动态限流 `GET/PUT /api/admin/ratelimit`、库存对账 `POST /api/admin/stock/reconcile?fix=true`（校验 DB 库存等式与网关偏差并可选以 DB 为准校准）、消息与死信、运行模式 `GET /api/admin/system`、运行指标 `GET /api/admin/metrics` |
-| 健康检查 | `GET /api/health`（仅返回存活状态，内部组件模式仅管理员可见）；所有响应回写 `X-Request-Id` 链路 ID，日志 pattern 带 requestId，关键业务事件结构化日志（event=order_locked/pay_settled/refund_compensation/dead_letter 等） |
+| 健康检查与指标 | `GET /api/health`（仅返回存活状态）、`GET /actuator/prometheus`（Prometheus 指标暴露：锁单耗时/支付回调/限流拒绝/对账偏差/死信）；所有响应回写 `X-Request-Id` 链路 ID，日志 pattern 带 requestId，关键业务事件结构化日志 |
 
 ## 测试
 
 ```bash
-mvn test              # 后端 55 个用例
+mvn test              # 后端 57 个用例
 cd frontend
 npm run typecheck     # vue-tsc strict，零错误
 npm run lint          # ESLint flat，零 error（含禁 any / 禁 v-html）
@@ -106,7 +109,7 @@ npm test              # Vitest 34 个用例（工具/校验/目录筛选/路由�
 npm run build
 ```
 
-覆盖：规则引擎各策略与价格校验拦截、人群过滤、异步加载与串行一致、试算 → 锁单 → 支付 → 查单、重复提交幂等、20 线程抢 5 库存不超卖、超时关单回补与迟到支付补偿、取消 / 退款状态机、消息重复消费幂等与重试进死信、补偿重发、越权访问拦截、健康检查不外露内部模式、搜索 / 分类 / 分页、收货信息校验、CORS 白名单、BCrypt 与存量哈希升级、限流超阈值 429 / 动态改阈值生效 / 黑名单 403、支付回调验签（伪造签名/金额篡改/过期时间戳拒绝、重复回调幂等、关单后补偿、重复支付单自动补偿）、JWT 吊销（登出/改密/禁用后旧 token 失效）、限流计数边界（恰好阈值/窗口重置/黑名单）、链路 ID 与管理员指标数值、关键索引与批量查询、管理员用户列表不外露密码哈希。
+覆盖：规则引擎各策略与价格校验拦截、人群过滤、异步加载与串行一致、试算 → 锁单 → 支付 → 查单、重复提交幂等、20 线程抢 5 库存不超卖、超时关单回补与迟到支付补偿、取消 / 退款状态机、消息重复消费幂等与重试进死信、补偿重发、越权访问拦截、健康检查不外露内部模式、搜索 / 分类 / 分页、收货信息校验、CORS 白名单、BCrypt 与存量哈希升级、滑动窗口限流防边界双倍突刺 / 动态改阈值生效 / 黑名单 403、支付回调验签（伪造签名/金额篡改/过期时间戳拒绝、重复回调幂等、关单后补偿、重复支付单自动补偿）、JWT 吊销（登出/改密/禁用后旧 token 失效）、库存对账偏差检出与自动校准、Prometheus 指标与链路 ID、关键索引与批量查询、管理员用户列表不外露密码哈希。
 
 页面截图由 Playwright 真实操作生成：启动应用后运行 `python3 scripts/screenshot_pages.py`，产物在 `docs/demo/pages/`（桌面 11 张 + 移动端 390×844 共 3 张，脚本自动检测横向溢出与控制台错误）。
 
@@ -152,7 +155,7 @@ docker-compose.yml        MySQL / Redis / RabbitMQ / 应用全栈编排
 - `local` profile 的库存 / 消息 / 配置通道为进程内实现（原子语义与真实中间件对齐），用于无中间件环境运行与自动化测试；`prod` profile 切换为真实 Redis / RabbitMQ / MySQL。真实中间件的 Java 客户端全链路需在部署机通过 `docker compose` 验证（限流 Lua 脚本已在真实 Redis 上单独实测，见 `docs/demo/redis-ratelimit-test.txt`）。
 - 限流计数 local 为内存实现、prod 为 Redis Lua 多实例共享计数。JWT 已支持吊销：登出 jti 黑名单（local 内存 / prod Redis）、改密码与管理员禁用递增 token 版本号使旧 token 立即失效。
 - 单体应用未拆微服务；活动种子时间为初始化时刻相对生成，长期运行的旧库活动会自然过期并被下单校验拦截。
-- 限流拦截累计数为单进程计数（多实例需指标聚合）；数据看板为查库聚合，未接 Prometheus 等监控系统。
+- 限流拦截累计数在管理看板为单进程内存计数，多实例聚合可通过 `/actuator/prometheus` 接入 Prometheus + Grafana 完成。
 - 无发货/物流履约状态机；已提供 `ReconciliationService` 定时巡检与管理员手动对账接口 `POST /api/admin/stock/reconcile?fix=true`（校验 DB 库存等式与缓存网关偏差，支持以 DB 最终账本校准）。
-- 演进路线（生产大规模流量）：① 将固定窗口限流升级为 Redis Lua 令牌桶/滑动窗口并加配置中心定时对账；② 接入 Micrometer + Prometheus + Grafana + OpenTelemetry；③ 接入 Canal/Binlog 或事务消息（RocketMQ）与真实支付渠道通知；④ 增加分布式锁/分库分表路由与发货履约状态机。
+- 演进路线（生产大规模流量）：① 接入 OpenTelemetry 分布式追踪与 Canal/Binlog 异构索引同步；② 对接真实微信/支付宝渠道通知与退款通道；③ 增加发货履约状态机与分库分表路由。
 - 前端路由为 hash 模式（后端单端口静态托管无 SPA history 回退，且兼容既有 `#/activities` 链接）；JWT 存 localStorage（后端为 Bearer 模式、无 Cookie 会话接口），靠不用 v-html + Vue 转义 + 商品图地址白名单控制 XSS 面，token 24h 过期且登出/改密/禁用可吊销。引入 Element Plus 后已用路由懒加载、弹窗异步加载、按需组件与样式分包控制首屏；管理端分包不进首屏。

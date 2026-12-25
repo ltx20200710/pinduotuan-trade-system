@@ -22,6 +22,8 @@ public class RateLimitAspect {
     private final RateLimitConfig config;
     private final RateLimitCounter counter;
     private final AtomicLong rejected = new AtomicLong();
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ltx.trade.config.TradeMetrics metrics;
     public RateLimitAspect(RateLimitConfig config, RateLimitCounter counter) {
         this.config = config; this.counter = counter;
     }
@@ -30,12 +32,14 @@ public class RateLimitAspect {
         String identity = currentIdentity();
         if (config.isBlacklisted(identity)) {
             rejected.incrementAndGet();
+            if (metrics != null) metrics.recordRateLimitRejected(rateLimit.key(), "blacklist");
             log.warn("event=rate_limit_rejected api={} identity={} reason=blacklist", rateLimit.key(), identity);
             throw BizException.forbidden("账号已被加入黑名单，禁止下单");
         }
         String key = rateLimit.key() + ":" + identity;
         if (!counter.tryAcquire(key, config.threshold(), config.windowSeconds())) {
             rejected.incrementAndGet();
+            if (metrics != null) metrics.recordRateLimitRejected(rateLimit.key(), "over_threshold");
             log.warn("event=rate_limit_rejected api={} identity={} reason=over_threshold threshold={}/{}s",
                     rateLimit.key(), identity, config.threshold(), config.windowSeconds());
             throw BizException.tooMany("请求过于频繁，请稍后再试（限流阈值 " + config.threshold() + "/" + config.windowSeconds() + "s）");

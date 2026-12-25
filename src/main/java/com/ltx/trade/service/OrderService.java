@@ -34,6 +34,8 @@ public class OrderService {
     private final MessageService messages;
     private final TransactionTemplate tx;
     private final int expireMinutes;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ltx.trade.config.TradeMetrics metrics;
     public OrderService(TradeRepository repo, AsyncDataLoader loader, DiscountEngine discount,
                         StockGateway stockGateway, MessageService messages,
                         PlatformTransactionManager tm,
@@ -72,20 +74,31 @@ public class OrderService {
         return createOrder(userId, activityId, quantity, requestId, Receiver.of(null, null, null));
     }
     public Order createOrder(long userId, long activityId, int quantity, String requestId, Receiver receiver) {
+        long startNanos = System.nanoTime();
         Receiver rcv = receiver == null ? Receiver.of(null, null, null) : receiver;
         if (requestId == null || requestId.isBlank()) requestId = UUID.randomUUID().toString();
         var existing = repo.findOrderByRequestId(requestId);
-        if (existing.isPresent()) return existing.get(); // 幂等键命中：重复提交返回原单
+        if (existing.isPresent()) {
+            if (metrics != null) metrics.recordOrderLock(System.nanoTime() - startNanos, "idempotent");
+            return existing.get(); // 幂等键命中：重复提交返回原单
+        }
         AsyncDataLoader.Loaded d = loader.loadParallel(userId, activityId);
         requireActivityOpen(d.activity());
         DiscountEngine.TrialResult trial = discount.trial(d.user(), d.product(), d.activity(), quantity);
         long reserve = stockGateway.tryReserve(activityId, userId, quantity);
         if (reserve == -3) { // 用户标记已存在：返回其进行中订单（重复提交只成一单）
+            if (metrics != null) metrics.recordOrderLock(System.nanoTime() - startNanos, "duplicate_user");
             return repo.findActiveOrder(userId, activityId)
                     .orElseThrow(() -> BizException.conflict("已参与该拼团，请勿重复下单"));
         }
-        if (reserve == -1) throw BizException.conflict("库存不足");
-        if (reserve == -2) throw BizException.conflict("库存未初始化");
+        if (reserve == -1) {
+            if (metrics != null) metrics.recordOrderLock(System.nanoTime() - startNanos, "out_of_stock");
+            throw BizException.conflict("库存不足");
+        }
+        if (reserve == -2) {
+            if (metrics != null) metrics.recordOrderLock(System.nanoTime() - startNanos, "not_initialized");
+            throw BizException.conflict("库存未初始化");
+        }
         String orderNo = "PT" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                 + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         String finalRequestId = requestId;
@@ -110,14 +123,17 @@ public class OrderService {
             } catch (RuntimeException ex) {
                 log.warn("event=group_status_refresh_failed activityId={} orderNo={}", activityId, orderNo, ex);
             }
+            if (metrics != null) metrics.recordOrderLock(System.nanoTime() - startNanos, "locked");
             log.info("event=order_locked orderNo={} userId={} activityId={} payAmount={} result=LOCKED", orderNo, userId, activityId, trial.payAmount());
             return repo.findOrderByNo(orderNo).orElse(order);
         } catch (DuplicateKeyException e) {
             stockGateway.release(activityId, userId, quantity);
+            if (metrics != null) metrics.recordOrderLock(System.nanoTime() - startNanos, "idempotent");
             return repo.findOrderByRequestId(finalRequestId)
                     .orElseThrow(() -> BizException.conflict("重复提交冲突"));
         } catch (RuntimeException e) {
             stockGateway.release(activityId, userId, quantity); // DB失败回滚预扣
+            if (metrics != null) metrics.recordOrderLock(System.nanoTime() - startNanos, "failed");
             throw e;
         }
     }

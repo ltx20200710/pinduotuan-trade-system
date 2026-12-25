@@ -5,12 +5,13 @@ spring:
     password: ${MYSQL_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
   sql:
-    # 生产环境禁止每次启动自动灌入种子账号/测试数据；首次建表由 docker-compose 挂载 db-schema-mysql.sql 完成。
-    # 如需演示环境初始化种子，可显式设置 SPRING_SQL_INIT_MODE=always。
     init:
-      mode: ${SPRING_SQL_INIT_MODE:never}
-      schema-locations: classpath:db/schema.sql
-      data-locations: classpath:db/data.sql
+      mode: never
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    # 生产环境仅执行结构迁移，禁止自动灌入默认口令种子账号
+    locations: classpath:db/migration
   autoconfigure:
     exclude: []
   data:
