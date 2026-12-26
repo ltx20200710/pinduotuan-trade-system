@@ -1,103 +1,167 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 540" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 680" width="1080" height="680" font-family="'DM Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fff8f5"/>
-      <stop offset="100%" stop-color="#fff1eb"/>
-    </linearGradient>
-    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#e53935"/>
-      <stop offset="100%" stop-color="#ff6d00"/>
-    </linearGradient>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 1L10 5L0 9z" fill="#8c6d62"/>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1.2L9 5L0 8.8z" fill="#757168"/>
     </marker>
-    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#d84315" flood-opacity="0.08"/>
-    </filter>
+    <marker id="arr-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1.2L9 5L0 8.8z" fill="#C93522"/>
+    </marker>
   </defs>
 
-  <rect width="980" height="540" rx="16" fill="url(#bg)"/>
-  <text x="490" y="38" text-anchor="middle" font-size="20" font-weight="700" fill="#2d1a14">拼多团交易系统 · 分层架构图</text>
-  <text x="490" y="58" text-anchor="middle" font-size="12" fill="#7a5b50">Spring Boot 3.2 (JDK 17) · Vue 3 + TypeScript · MySQL 8 / Redis Lua / RabbitMQ</text>
+  <!-- 画布：暖石膏纸白底，细线描边，零渐变零滤镜阴影 -->
+  <rect x="0.5" y="0.5" width="1079" height="679" rx="16" fill="#F5F4F0" stroke="#E5E2DC" stroke-width="1"/>
 
-  <!-- 接入层 / 前端 -->
-  <rect x="40" y="82" width="900" height="62" rx="12" fill="url(#brand)" filter="url(#shadow)"/>
-  <text x="490" y="109" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Vue 3.5 + TypeScript + Pinia + Element Plus 单端口静态托管</text>
-  <text x="490" y="129" text-anchor="middle" font-size="12" fill="#ffe5d8">首页 / 活动详情 / 优惠试算 / 收银台 / 我的订单 / 个人中心 / 管理端看板与配置（Axios 注入 JWT + X-Request-Id）</text>
+  <!-- 顶部标题栏 + 几何品牌标志（对齐 favicon.svg） -->
+  <g transform="translate(40, 28)">
+    <rect width="38" height="38" rx="10" fill="#18181B"/>
+    <rect x="8.5" y="9.5" width="13" height="13" rx="3.5" fill="none" stroke="#FFFFFF" stroke-width="2.6"/>
+    <rect x="16.5" y="15.5" width="13" height="13" rx="3.5" fill="none" stroke="#C93522" stroke-width="2.6"/>
+    <circle cx="19" cy="19" r="2.1" fill="#FFFFFF"/>
+  </g>
+  <text x="92" y="45" font-size="20" font-weight="800" fill="#18181B" letter-spacing="-0.3">拼多团交易系统 · 系统架构图</text>
+  <text x="92" y="65" font-size="12" fill="#757168">Spring Boot 3.2.5 (JDK 17) · Vue 3.5 + TypeScript 5.9 · MySQL 8 / Redis 7 / RabbitMQ 3 · Prometheus + Grafana</text>
 
-  <!-- 箭头 前端 -> 网关 -->
-  <line x1="490" y1="144" x2="490" y2="170" stroke="#8c6d62" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="546" y="162" font-size="11" fill="#7a5b50">HTTP /api/** (Bearer JWT)</text>
+  <!-- 右上角环境图例 -->
+  <g transform="translate(768, 34)">
+    <rect x="0" y="0" width="272" height="30" rx="8" fill="#FFFFFF" stroke="#E5E2DC" stroke-width="1"/>
+    <circle cx="18" cy="15" r="4" fill="#C93522"/>
+    <text x="28" y="19" font-size="11" fill="#4E4C47">核心交易链路</text>
+    <line x1="112" y1="15" x2="132" y2="15" stroke="#757168" stroke-width="1.5"/>
+    <text x="138" y="19" font-size="11" fill="#4E4C47">同步调用</text>
+    <line x1="196" y1="15" x2="216" y2="15" stroke="#757168" stroke-width="1.4" stroke-dasharray="4 3"/>
+    <text x="222" y="19" font-size="11" fill="#4E4C47">异步 / 对账</text>
+  </g>
 
-  <!-- 横切层 -->
-  <rect x="40" y="172" width="900" height="48" rx="10" fill="#ffffff" stroke="#f3c5b4" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="190" y="200" text-anchor="middle" font-size="12.5" font-weight="600" fill="#4e2a1e">RequestIdFilter (MDC 链路 ID)</text>
-  <line x1="340" y1="184" x2="340" y2="208" stroke="#f3c5b4" stroke-width="1"/>
-  <text x="490" y="200" text-anchor="middle" font-size="12.5" font-weight="600" fill="#4e2a1e">AuthInterceptor (HS256 + 吊销复核)</text>
-  <line x1="640" y1="184" x2="640" y2="208" stroke="#f3c5b4" stroke-width="1"/>
-  <text x="790" y="200" text-anchor="middle" font-size="12.5" font-weight="600" fill="#4e2a1e">@RateLimit AOP (动态阈值 / 黑名单)</text>
+  <!-- ==================== 第 1 层：展示接入层 ==================== -->
+  <rect x="40" y="92" width="1000" height="72" rx="12" fill="#18181B"/>
+  <rect x="56" y="108" width="76" height="22" rx="5" fill="#2C2C31" stroke="#3F3F46" stroke-width="1"/>
+  <text x="94" y="123" text-anchor="middle" font-size="10.5" font-weight="600" fill="#E4E4E7">展示接入层</text>
+  <text x="540" y="124" text-anchor="middle" font-size="15.5" font-weight="700" fill="#FFFFFF">Vue 3.5 + TypeScript 5.9 + Pinia 3 + Element Plus 2（按需分包）</text>
+  <text x="540" y="147" text-anchor="middle" font-size="11.5" fill="#D4D4D8">首页 / 活动详情 / 优惠试算 / 收银台 / 我的订单 / 个人中心 / 管理端看板 · 无水印实拍 WebP · 自托管 DM Sans · 单端口静态托管</text>
 
-  <!-- 核心服务层 -->
-  <line x1="150" y1="220" x2="150" y2="250" stroke="#8c6d62" stroke-width="1.8" marker-end="url(#arr)"/>
-  <line x1="377" y1="220" x2="377" y2="250" stroke="#8c6d62" stroke-width="1.8" marker-end="url(#arr)"/>
-  <line x1="603" y1="220" x2="603" y2="250" stroke="#8c6d62" stroke-width="1.8" marker-end="url(#arr)"/>
-  <line x1="830" y1="220" x2="830" y2="250" stroke="#8c6d62" stroke-width="1.8" marker-end="url(#arr)"/>
+  <!-- 连接线 1 -> 2 -->
+  <line x1="540" y1="164" x2="540" y2="196" stroke="#C93522" stroke-width="1.8" marker-end="url(#arr-accent)"/>
+  <rect x="554" y="170" width="232" height="20" rx="5" fill="#FFFFFF" stroke="#EDC9C2" stroke-width="1"/>
+  <text x="670" y="184" text-anchor="middle" font-size="10.5" font-weight="600" fill="#C93522">HTTP /api/** · Bearer JWT · X-Request-Id</text>
 
-  <!-- 4 个核心模块 -->
-  <rect x="40" y="252" width="210" height="106" rx="12" fill="#ffffff" stroke="#ff8a65" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="40" y="252" width="210" height="28" rx="12" fill="#ff7043"/>
-  <rect x="40" y="268" width="210" height="12" fill="#ff7043"/>
-  <text x="145" y="271" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">优惠规则引擎</text>
-  <text x="145" y="299" text-anchor="middle" font-size="11.5" fill="#3e2723">责任链管顺序</text>
-  <text x="145" y="317" text-anchor="middle" font-size="11" fill="#6d4c41">人群过滤 → 优惠计算 → 价格校验</text>
-  <text x="145" y="338" text-anchor="middle" font-size="11" fill="#bf360c">策略: 拼团价 / 打折 / 直减</text>
+  <!-- ==================== 第 2 层：横切治理层 ==================== -->
+  <text x="40" y="191" font-size="10.5" font-weight="600" fill="#757168">横切治理层</text>
+  <rect x="40" y="198" width="1000" height="62" rx="12" fill="#FFFFFF" stroke="#D4D0C8" stroke-width="1"/>
 
-  <rect x="270" y="252" width="210" height="106" rx="12" fill="#ffffff" stroke="#ff8a65" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="270" y="252" width="210" height="28" rx="12" fill="#e64a19"/>
-  <rect x="270" y="268" width="210" height="12" fill="#e64a19"/>
-  <text x="375" y="271" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">交易核心 Order / Pay</text>
-  <text x="375" y="299" text-anchor="middle" font-size="11.5" fill="#3e2723">requestId 幂等 · 条件状态机</text>
-  <text x="375" y="317" text-anchor="middle" font-size="11" fill="#6d4c41">锁单 / 取消 / 超时关单 / 退款</text>
-  <text x="375" y="338" text-anchor="middle" font-size="11" fill="#bf360c">HMAC-SHA256 验签 + 重复支付补偿</text>
+  <text x="206" y="224" text-anchor="middle" font-size="13" font-weight="700" fill="#18181B">RequestIdFilter</text>
+  <text x="206" y="244" text-anchor="middle" font-size="11" fill="#757168">MDC 链路 ID 透传与响应头回写</text>
 
-  <rect x="500" y="252" width="210" height="106" rx="12" fill="#ffffff" stroke="#ff8a65" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="500" y="252" width="210" height="28" rx="12" fill="#f4511e"/>
-  <rect x="500" y="268" width="210" height="12" fill="#f4511e"/>
-  <text x="605" y="271" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">异步加载 AsyncDataLoader</text>
-  <text x="605" y="299" text-anchor="middle" font-size="11.5" fill="#3e2723">CompletableFuture 并行</text>
-  <text x="605" y="317" text-anchor="middle" font-size="11" fill="#6d4c41">用户 / 活动 / 商品 / 库存</text>
-  <text x="605" y="338" text-anchor="middle" font-size="11" fill="#bf360c">有界线程池隔离 · 3s 超时取消</text>
+  <line x1="373" y1="212" x2="373" y2="246" stroke="#E5E2DC" stroke-width="1"/>
 
-  <rect x="730" y="252" width="210" height="106" rx="12" fill="#ffffff" stroke="#ff8a65" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="730" y="252" width="210" height="28" rx="12" fill="#d84315"/>
-  <rect x="730" y="268" width="210" height="12" fill="#d84315"/>
-  <text x="835" y="271" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">消息可靠性 Outbox</text>
-  <text x="835" y="299" text-anchor="middle" font-size="11.5" fill="#3e2723">本地消息表与订单同事务</text>
-  <text x="835" y="317" text-anchor="middle" font-size="11" fill="#6d4c41">幂等消费 · 指数退避 · 死信表</text>
-  <text x="835" y="338" text-anchor="middle" font-size="11" fill="#bf360c">定时补偿扫描 · 死信重放</text>
+  <text x="540" y="224" text-anchor="middle" font-size="13" font-weight="700" fill="#18181B">AuthInterceptor</text>
+  <text x="540" y="244" text-anchor="middle" font-size="11" fill="#757168">JWT HS256 验签 · tokenVersion / jti 吊销复核</text>
 
-  <!-- 箭头到基础设施层 -->
-  <line x1="375" y1="358" x2="195" y2="404" stroke="#8c6d62" stroke-width="1.7" marker-end="url(#arr)"/>
-  <line x1="375" y1="358" x2="490" y2="404" stroke="#8c6d62" stroke-width="1.7" marker-end="url(#arr)"/>
-  <line x1="605" y1="358" x2="195" y2="404" stroke="#8c6d62" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr)"/>
-  <line x1="835" y1="358" x2="785" y2="404" stroke="#8c6d62" stroke-width="1.7" marker-end="url(#arr)"/>
-  <line x1="835" y1="358" x2="195" y2="404" stroke="#8c6d62" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="707" y1="212" x2="707" y2="246" stroke="#E5E2DC" stroke-width="1"/>
 
-  <!-- 基础设施层 -->
-  <rect x="40" y="406" width="290" height="92" rx="12" fill="#fff" stroke="#a1887f" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="185" y="434" text-anchor="middle" font-size="14" font-weight="700" fill="#3e2723">MySQL 8（prod）/ H2（local）</text>
-  <text x="185" y="456" text-anchor="middle" font-size="11.5" fill="#6d4c41">用户 · 商品 · 活动 · 库存 · 订单 · 支付单</text>
-  <text x="185" y="476" text-anchor="middle" font-size="11" fill="#8d6e63">local_message / consumed / dead_letter</text>
+  <text x="873" y="224" text-anchor="middle" font-size="13" font-weight="700" fill="#18181B">@RateLimit AOP</text>
+  <text x="873" y="244" text-anchor="middle" font-size="11" fill="#757168">滑动窗口限流 · 动态阈值与黑名单拦截</text>
 
-  <rect x="345" y="406" width="290" height="92" rx="12" fill="#fff" stroke="#ef5350" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="490" y="434" text-anchor="middle" font-size="14" font-weight="700" fill="#b71c1c">Redis 7（prod）/ 内存（local）</text>
-  <text x="490" y="456" text-anchor="middle" font-size="11.5" fill="#6d4c41">Lua 原子预扣与释放 · 用户下单标记</text>
-  <text x="490" y="476" text-anchor="middle" font-size="11" fill="#8d6e63">Lua 限流计数 · Pub/Sub 动态配置 · JWT 黑名单</text>
+  <!-- 正交总线连接 2 -> 3 -->
+  <line x1="158" y1="260" x2="158" y2="294" stroke="#757168" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="413" y1="260" x2="413" y2="294" stroke="#C93522" stroke-width="1.8" marker-end="url(#arr-accent)"/>
+  <line x1="668" y1="260" x2="668" y2="294" stroke="#757168" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="922" y1="260" x2="922" y2="294" stroke="#757168" stroke-width="1.5" marker-end="url(#arr)"/>
 
-  <rect x="650" y="406" width="290" height="92" rx="12" fill="#fff" stroke="#fb8c00" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="795" y="434" text-anchor="middle" font-size="14" font-weight="700" fill="#e65100">RabbitMQ（prod）/ 内存（local）</text>
-  <text x="795" y="456" text-anchor="middle" font-size="11.5" fill="#6d4c41">Publisher Confirm + 手动 ACK</text>
-  <text x="795" y="476" text-anchor="middle" font-size="11" fill="#8d6e63">死信交换机（DLX）· 按 Spring Profile 无缝切换</text>
+  <!-- ==================== 第 3 层：核心领域服务层 ==================== -->
+  <text x="40" y="287" font-size="10.5" font-weight="600" fill="#757168">核心领域服务层</text>
 
-  <text x="490" y="523" text-anchor="middle" font-size="11" fill="#9e7f74">可用库存 + 锁定库存 + 已售库存 = 总库存 · 全部接口统一 {code, message, data}</text>
+  <!-- 卡片 1: 优惠规则引擎 -->
+  <rect x="40" y="296" width="236" height="122" rx="12" fill="#FFFFFF" stroke="#D4D0C8" stroke-width="1"/>
+  <rect x="56" y="312" width="46" height="18" rx="4" fill="#EFEDE8"/>
+  <text x="79" y="325" text-anchor="middle" font-size="10" font-weight="600" fill="#4E4C47">策略链</text>
+  <text x="56" y="352" font-size="14" font-weight="700" fill="#18181B">优惠规则引擎</text>
+  <text x="56" y="373" font-size="11.5" fill="#4E4C47">责任链：人群过滤 → 优惠计算 → 校验</text>
+  <text x="56" y="392" font-size="11" fill="#757168">策略：拼团价 / 百分比再减 / 直减</text>
+  <text x="56" y="408" font-size="10.5" fill="#757168">输出逐条中文试算明细与防负价保护</text>
+
+  <!-- 卡片 2: 交易核心 Order / Pay（朱砂全边框标识核心） -->
+  <rect x="295" y="296" width="236" height="122" rx="12" fill="#FFFFFF" stroke="#C93522" stroke-width="1.5"/>
+  <rect x="311" y="312" width="54" height="18" rx="4" fill="#FBF0EE" stroke="#EDC9C2" stroke-width="1"/>
+  <text x="338" y="325" text-anchor="middle" font-size="10" font-weight="700" fill="#C93522">核心事务</text>
+  <text x="311" y="352" font-size="14" font-weight="700" fill="#18181B">交易核心 Order / Pay</text>
+  <text x="311" y="373" font-size="11.5" fill="#4E4C47">requestId 幂等 · 条件状态机流转</text>
+  <text x="311" y="392" font-size="11" fill="#757168">锁单 / 取消 / 超时关单 / 退款</text>
+  <text x="311" y="408" font-size="10.5" fill="#C93522">HMAC-SHA256 验签 · 重复支付自动补偿</text>
+
+  <!-- 卡片 3: 异步数据加载 -->
+  <rect x="550" y="296" width="236" height="122" rx="12" fill="#FFFFFF" stroke="#D4D0C8" stroke-width="1"/>
+  <rect x="566" y="312" width="54" height="18" rx="4" fill="#EFEDE8"/>
+  <text x="593" y="325" text-anchor="middle" font-size="10" font-weight="600" fill="#4E4C47">并行编排</text>
+  <text x="566" y="352" font-size="14" font-weight="700" fill="#18181B">异步加载 AsyncDataLoader</text>
+  <text x="566" y="373" font-size="11.5" fill="#4E4C47">CompletableFuture 并行查询</text>
+  <text x="566" y="392" font-size="11" fill="#757168">用户 / 活动 / 商品 / 库存聚合</text>
+  <text x="566" y="408" font-size="10.5" fill="#757168">有界线程池隔离 · 3s 超时取消任务</text>
+
+  <!-- 卡片 4: 消息可靠性 Outbox -->
+  <rect x="804" y="296" width="236" height="122" rx="12" fill="#FFFFFF" stroke="#D4D0C8" stroke-width="1"/>
+  <rect x="820" y="312" width="54" height="18" rx="4" fill="#FFF7ED" stroke="#FED7AA" stroke-width="1"/>
+  <text x="847" y="325" text-anchor="middle" font-size="10" font-weight="600" fill="#9A3412">最终一致</text>
+  <text x="820" y="352" font-size="14" font-weight="700" fill="#18181B">消息可靠性 Outbox</text>
+  <text x="820" y="373" font-size="11.5" fill="#4E4C47">本地消息表与订单同事务落库</text>
+  <text x="820" y="392" font-size="11" fill="#757168">DuplicateKeyException 消费幂等</text>
+  <text x="820" y="408" font-size="10.5" fill="#9A3412">指数退避重试 · 死信落表与手动重放</text>
+
+  <!-- 连接线 3 -> 4（直下） -->
+  <line x1="413" y1="418" x2="413" y2="444" stroke="#757168" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="668" y1="418" x2="668" y2="444" stroke="#757168" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="922" y1="418" x2="922" y2="444" stroke="#757168" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+
+  <!-- ==================== 第 4 层：分布式守护与对账治理条 ==================== -->
+  <rect x="40" y="446" width="1000" height="46" rx="10" fill="#EFEDE8" stroke="#D4D0C8" stroke-width="1"/>
+  <rect x="56" y="458" width="118" height="22" rx="5" fill="#18181B"/>
+  <text x="115" y="473" text-anchor="middle" font-size="10.5" font-weight="600" fill="#FFFFFF">分布式锁守护调度</text>
+  <text x="190" y="473" font-size="12" font-weight="600" fill="#18181B">DistributedLock（SET NX PX + unlock.lua）</text>
+  <line x1="464" y1="459" x2="464" y2="479" stroke="#CFCBC2" stroke-width="1"/>
+  <text x="480" y="473" font-size="11.5" fill="#4E4C47">超时关单与库存回补</text>
+  <circle cx="614" cy="469" r="2.2" fill="#9E9990"/>
+  <text x="628" y="473" font-size="11.5" fill="#4E4C47">Outbox 补偿扫描重发</text>
+  <circle cx="776" cy="469" r="2.2" fill="#9E9990"/>
+  <text x="790" y="473" font-size="11.5" fill="#18181B" font-weight="600">ReconciliationService 账本对账校准</text>
+
+  <!-- 正交连接 4 -> 5 -->
+  <line x1="158" y1="492" x2="158" y2="524" stroke="#757168" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="413" y1="492" x2="413" y2="524" stroke="#C93522" stroke-width="1.8" marker-end="url(#arr-accent)"/>
+  <line x1="668" y1="492" x2="668" y2="524" stroke="#757168" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="922" y1="492" x2="922" y2="524" stroke="#757168" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+
+  <!-- ==================== 第 5 层：基础设施与可观测性层 ==================== -->
+  <text x="40" y="517" font-size="10.5" font-weight="600" fill="#757168">基础设施与可观测性</text>
+  <rect x="444" y="499" width="194" height="19" rx="5" fill="#F5F4F0"/>
+  <text x="541" y="512" text-anchor="middle" font-size="10" font-weight="500" fill="#757168">local 进程内 / prod 中间件按 Profile 切换</text>
+
+  <!-- MySQL / H2 -->
+  <rect x="40" y="526" width="236" height="104" rx="12" fill="#FFFFFF" stroke="#D4D0C8" stroke-width="1"/>
+  <text x="56" y="553" font-size="13.5" font-weight="700" fill="#18181B">MySQL 8 / H2 (local)</text>
+  <text x="56" y="575" font-size="11" fill="#4E4C47">Flyway 版本化迁移（V1 / V2）</text>
+  <text x="56" y="593" font-size="11" fill="#757168">用户 · 商品 · 活动 · 库存 · 订单 · 支付单</text>
+  <text x="56" y="611" font-size="10.5" fill="#757168">local_message / consumed / dead_letter</text>
+
+  <!-- Redis -->
+  <rect x="295" y="526" width="236" height="104" rx="12" fill="#FFFFFF" stroke="#C93522" stroke-width="1.2"/>
+  <text x="311" y="553" font-size="13.5" font-weight="700" fill="#C93522">Redis 7 / 内存 (local)</text>
+  <text x="311" y="575" font-size="11" fill="#4E4C47">Lua 原子库存预扣与下单标记</text>
+  <text x="311" y="593" font-size="11" fill="#757168">ZSET 滑窗限流 · SET NX 分布式锁</text>
+  <text x="311" y="611" font-size="10.5" fill="#757168">Pub/Sub + 快照对账 · JWT 黑名单</text>
+
+  <!-- RabbitMQ -->
+  <rect x="550" y="526" width="236" height="104" rx="12" fill="#FFFFFF" stroke="#D4D0C8" stroke-width="1"/>
+  <text x="566" y="553" font-size="13.5" font-weight="700" fill="#9A3412">RabbitMQ 3 / 内存 (local)</text>
+  <text x="566" y="575" font-size="11" fill="#4E4C47">Publisher Confirm + 手动 ACK</text>
+  <text x="566" y="593" font-size="11" fill="#757168">死信交换机（DLX）与重试队列</text>
+  <text x="566" y="611" font-size="10.5" fill="#757168">解耦下单、关单与异步状态通知</text>
+
+  <!-- 可观测性 -->
+  <rect x="804" y="526" width="236" height="104" rx="12" fill="#FFFFFF" stroke="#166534" stroke-width="1.2"/>
+  <text x="820" y="553" font-size="13.5" font-weight="700" fill="#166534">可观测性监控栈</text>
+  <text x="820" y="575" font-size="11" fill="#4E4C47">Actuator + Micrometer Prometheus</text>
+  <text x="820" y="593" font-size="11" fill="#757168">锁单耗时 · 回调/限流 · 对账偏差/死信</text>
+  <text x="820" y="611" font-size="10.5" fill="#757168">Compose --profile monitoring 可选拉起</text>
+
+  <!-- 底部不变量注脚 -->
+  <text x="540" y="657" text-anchor="middle" font-size="11" fill="#757168">库存不变量：available_stock + locked_stock + sold_stock = total_stock  ·  金额全程以「分」记账  ·  统一响应 {code, message, data}</text>
 </svg>

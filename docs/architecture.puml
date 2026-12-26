@@ -1,48 +1,57 @@
 @startuml
-skinparam backgroundColor white
+skinparam backgroundColor #F5F4F0
 skinparam shadowing false
-skinparam defaultFontName "Noto Sans CJK SC"
+skinparam defaultFontName "PingFang SC"
 skinparam rectangle {
-  BackgroundColor white
-  BorderColor black
-  FontColor black
+  BackgroundColor #FFFFFF
+  BorderColor #18181B
+  FontColor #18181B
 }
 skinparam database {
-  BackgroundColor white
-  BorderColor black
-  FontColor black
+  BackgroundColor #FFFFFF
+  BorderColor #18181B
+  FontColor #18181B
 }
 skinparam queue {
-  BackgroundColor white
-  BorderColor black
-  FontColor black
+  BackgroundColor #FFFFFF
+  BorderColor #9A3412
+  FontColor #18181B
 }
-skinparam arrowColor black
-title 拼多团交易系统架构图
+skinparam arrowColor #4E4C47
+title 拼多团交易系统 · 系统架构图
 
-rectangle "Vue 3 前端\n首页/活动/下单/我的订单/管理端" as FE
-rectangle "Spring Boot 3.2 后端 (JDK17)\n认证JWT | 商品活动CRUD | 统一响应" as BE
-rectangle "优惠规则引擎\n责任链: 人群过滤→优惠计算→价格校验\n策略: 拼团价/打折/直减" as DISCOUNT
-rectangle "异步数据加载\nCompletableFuture + 独立线程池" as ASYNC
-rectangle "交易核心 OrderService\n锁单/支付/超时关单/退单补偿\n状态机条件更新(幂等)" as ORDER
-rectangle "库存网关 StockGateway\nLua原子预扣+用户标记\n本地内存 / prod Redis" as STOCK
-rectangle "消息可靠性\n本地消息表outbox+生产者确认\n幂等消费/重试/死信/补偿扫描" as MQ
-rectangle "动态限流\n@RateLimit + AOP\nPub/Sub刷新阈值与黑名单" as LIMIT
-database "MySQL 8 / H2(MySQL模式)\n用户/商品/活动/订单/库存\n本地消息/死信/事件" as DB
-queue "RabbitMQ (prod)\n本地 Broker (local)" as RABBIT
-rectangle "Redis (prod)\n库存Lua / 配置PubSub" as REDIS
+rectangle "Vue 3.5 + TypeScript 5.9 + Pinia 3 + Element Plus\n首页 / 详情 / 试算 / 收银台 / 订单 / 个人中心 / 管理端\n无水印实拍 WebP · 自托管 DM Sans · 单端口静态托管" as FE #18181B
 
-FE --> BE : HTTP /api
-BE --> DISCOUNT
-BE --> ASYNC
-BE --> ORDER
-BE --> LIMIT
-ORDER --> STOCK
-ORDER --> MQ
-ORDER --> DB
-ASYNC --> DB
-DISCOUNT --> DB
-MQ --> RABBIT
-STOCK --> REDIS
-LIMIT --> REDIS
+rectangle "横切治理层\nRequestIdFilter (MDC 链路 ID)\nAuthInterceptor (JWT HS256 + 吊销复核)\n@RateLimit AOP (滑动窗口 / 动态黑名单)" as GW
+
+rectangle "优惠规则引擎\n责任链：人群过滤 → 优惠计算 → 价格校验\n策略：拼团价 / 百分比再减 / 直减" as DISCOUNT
+
+rectangle "交易核心 Order / Pay\nrequestId 幂等 · 条件状态机\n锁单 / 取消 / 超时关单 / 退款\nHMAC-SHA256 回调验签 + 重复支付补偿" as ORDER
+
+rectangle "异步加载 AsyncDataLoader\nCompletableFuture 并行聚合\n有界线程池隔离 · 3s 超时取消" as ASYNC
+
+rectangle "消息可靠性 Outbox\n本地消息表与订单同事务\nDuplicateKeyException 消费幂等 · 指数退避 · 死信重放" as MQ
+
+rectangle "分布式锁守护调度\nDistributedLock (SET NX PX + unlock.lua)\n超时关单回补 · Outbox 补偿扫描\nReconciliationService 库存账本对账校准" as LOCK
+
+database "MySQL 8 (prod) / H2 (local)\nFlyway 版本迁移 (V1/V2)\n核心业务表 · local_message / consumed / dead_letter" as DB
+
+rectangle "Redis 7 (prod) / 内存 (local)\nLua 原子预扣 · ZSET 滑动窗口\n分布式锁 · Pub/Sub + 快照对账 · JWT 黑名单" as REDIS
+
+queue "RabbitMQ 3 (prod) / 内存 (local)\nPublisher Confirm + 手动 ACK\n死信交换机 (DLX)" as RABBIT
+
+rectangle "可观测性监控栈\nActuator + Micrometer /actuator/prometheus\n锁单耗时 / 回调限流 / 对账偏差 / 死信\nPrometheus + Grafana (monitoring profile)" as OBS
+
+FE --> GW : HTTP /api/** (Bearer JWT · X-Request-Id)
+GW --> DISCOUNT
+GW --> ORDER
+GW --> ASYNC
+GW --> MQ
+ORDER --> LOCK
+ASYNC --> LOCK
+MQ --> LOCK
+LOCK --> DB
+LOCK --> REDIS
+LOCK --> RABBIT
+LOCK --> OBS
 @enduml
