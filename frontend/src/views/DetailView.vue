@@ -161,7 +161,7 @@ onMounted(async () => {
         </span>
       </div>
       <div class="detail-main">
-        <span class="save">{{ categoryOf(productView) }}</span>
+        <span class="cat-pill">{{ categoryOf(productView) }}</span>
         <h2 class="detail-title">{{ detailItem?.activity.title ?? productView?.name }}</h2>
         <p class="detail-desc">{{ productView?.name }} · {{ productView?.description }}</p>
 
@@ -271,7 +271,7 @@ onMounted(async () => {
           />
 
           <div class="form-actions detail-actions">
-            <button class="btn big-btn" :disabled="soldOut || ended" @click="startCheckout">
+            <button class="btn cta big-btn" :disabled="soldOut || ended" @click="startCheckout">
               {{ soldOut ? '已售罄' : ended ? '活动已结束' : user ? '立即开团 / 参团' : '登录后下单' }}
             </button>
             <RouterLink class="btn gray" :to="{ name: 'activities' }">继续逛逛</RouterLink>

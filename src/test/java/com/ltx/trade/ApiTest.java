@@ -190,7 +190,7 @@ class ApiTest {
         JsonNode actList = json.readTree(act.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
         assertTrue(actList.size() >= 1);
         assertEquals("食品", actList.get(0).path("product").path("category").asText());
-        assertEquals("/images/food.svg", actList.get(0).path("product").path("imageUrl").asText());
+        assertEquals("/images/food.webp", actList.get(0).path("product").path("imageUrl").asText());
         assertTrue(actList.get(0).path("activity").path("endTime").isTextual());
         // 注入式关键字只按字面匹配，不返回全表
         MvcResult inj = mvc.perform(get("/api/products").param("keyword", "' OR '1'='1"))

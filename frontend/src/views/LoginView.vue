@@ -102,11 +102,60 @@ async function submit(): Promise<void> {
 <template>
   <div class="auth-layout">
     <section class="auth-brand">
-      <img src="/images/hero.svg" alt="拼多团精选好物" />
+      <img src="/images/hero-editorial.webp" alt="拼多团精选好物" />
       <div class="auth-brand-copy">
-        <h2>拼着买，更便宜</h2>
+        <h2>多人成团，好物直降</h2>
         <p>新人专享团价 · VIP 特惠 · 满人成团发货</p>
-        <div class="auth-points"><span>✓ 正品保障</span><span>✓ 极速退款</span><span>✓ 售后无忧</span></div>
+        <div class="auth-points">
+          <span class="auth-point">
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+            正品保障
+          </span>
+          <span class="auth-point">
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+            极速退款
+          </span>
+          <span class="auth-point">
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+            售后无忧
+          </span>
+        </div>
       </div>
     </section>
     <section class="auth-box">

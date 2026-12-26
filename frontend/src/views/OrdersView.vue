@@ -50,7 +50,7 @@ onMounted(() => {
     </div>
   </div>
   <div v-else-if="!orders.length" class="empty">
-    <img src="/images/product.svg" alt="" class="empty-img" />
+    <img src="/images/product.webp" alt="" class="empty-img" />
     <p>暂无订单，去拼一单吧</p>
     <RouterLink class="btn small" :to="{ name: 'activities' }">去拼团</RouterLink>
   </div>

@@ -17,7 +17,7 @@ def shot(page, name):
     print("saved", OUT / name)
 
 def login(page, username, password):
-    page.get_by_role("button", name="登录 / 注册").click()
+    page.get_by_role("link", name="登录 / 注册").click()
     page.get_by_placeholder("请输入用户名").fill(username)
     page.get_by_placeholder("请输入密码").fill(password)
     page.get_by_role("button", name="登 录").click()
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     page.goto(BASE, wait_until="networkidle")
 
     # 1 登录页
-    page.get_by_role("button", name="登录 / 注册").click()
+    page.get_by_role("link", name="登录 / 注册").click()
     page.wait_for_selector("text=登录后参与拼团")
     shot(page, "01-login.png")
 
@@ -43,11 +43,9 @@ with sync_playwright() as p:
     page.get_by_role("button", name="登 录").click()
     page.wait_for_selector("text=退出", timeout=10000)
     page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(3000)
-    page.evaluate("window.scrollTo(0, 430)")
-    shot(page, "02-home-activities.png")
+    page.wait_for_timeout(1200)
     page.evaluate("window.scrollTo(0, 0)")
-    page.wait_for_timeout(400)
+    shot(page, "02-home-activities.png")
 
     # 3 活动详情：优惠试算
     page.get_by_role("button", name="去开团 / 参团").first.click()
@@ -75,27 +73,27 @@ with sync_playwright() as p:
     shot(page, "04-my-orders.png")
 
     # 个人中心（账号信息 + 修改密码）
-    page.get_by_role("button", name="个人中心").click()
+    page.get_by_role("link", name="个人中心").click()
     page.wait_for_selector("text=修改密码", timeout=10000)
-    page.wait_for_timeout(3600)
+    page.wait_for_timeout(1000)
     shot(page, "11-profile.png")
 
     # 5/6 管理端
     page.get_by_role("button", name="退出", exact=True).click()
     page.wait_for_timeout(800)
     login(page, "admin", "admin123")
-    page.get_by_role("button", name="管理端").click()
+    page.get_by_role("link", name="管理端").click()
     page.wait_for_selector("text=订单状态分布", timeout=10000)
-    page.wait_for_timeout(3600)
+    page.wait_for_timeout(1200)
     shot(page, "09-admin-dashboard.png")
-    page.get_by_role("button", name="用户管理").first.click()
+    page.get_by_role("tab", name="用户管理").click()
     page.wait_for_selector("text=禁用后该账号将立即退出登录", timeout=10000)
     shot(page, "10-admin-users.png")
-    page.get_by_role("button", name="商品管理").click()
+    page.get_by_role("tab", name="商品管理").click()
     page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(3600)
+    page.wait_for_timeout(1000)
     shot(page, "05-admin-products.png")
-    page.get_by_role("button", name="限流配置").click()
+    page.get_by_role("tab", name="限流配置").click()
     page.wait_for_selector("text=保存并下发配置", timeout=10000)
     shot(page, "06-admin-ratelimit.png")
 
@@ -112,17 +110,17 @@ with sync_playwright() as p:
         mp.screenshot(path=str(OUT / name))
         print("saved", OUT / name)
     mp.goto(BASE, wait_until="networkidle")
-    mp.get_by_role("button", name="登录 / 注册").click()
+    mp.get_by_role("link", name="登录 / 注册").click()
     mp.get_by_placeholder("请输入用户名").fill("user")
     mp.get_by_placeholder("请输入密码").fill("user123")
     mp.get_by_role("button", name="登 录").click()
     mp.wait_for_selector("text=热门拼团", timeout=10000)
-    mp.wait_for_timeout(3600)
+    mp.wait_for_timeout(1200)
     mobile_shot("12-mobile-home.png")
     mp.get_by_role("button", name="去开团 / 参团").first.click()
     mp.wait_for_selector("text=优惠试算明细", timeout=10000)
     mobile_shot("13-mobile-detail.png")
-    mp.get_by_role("banner").get_by_role("button", name="我的订单").click()
+    mp.get_by_role("banner").get_by_role("link", name="我的订单").click()
     mp.wait_for_selector("text=已支付", timeout=10000)
     mp.wait_for_timeout(800)
     mobile_shot("14-mobile-orders.png")

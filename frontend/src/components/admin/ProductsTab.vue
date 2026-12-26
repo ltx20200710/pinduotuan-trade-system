@@ -56,7 +56,7 @@ const LOCAL_IMAGES = [
   'toy',
   'food',
   'product',
-].map((n) => `/images/${n}.svg`)
+].map((n) => `/images/${n}.webp`)
 
 interface ProductForm {
   id: number | null

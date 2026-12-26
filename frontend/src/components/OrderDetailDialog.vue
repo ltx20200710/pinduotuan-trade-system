@@ -79,7 +79,7 @@ function pay(order: Order): void {
           :key="ev.id ?? i"
           :timestamp="fmtTime(ev.createdAt)"
           placement="top"
-          color="#e02e24"
+          color="#c93522"
         >
           <b>{{ eventLabel(ev.eventType) }}</b>
           <p class="mut">{{ ev.detail }}</p>

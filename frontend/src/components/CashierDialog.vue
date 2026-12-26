@@ -18,9 +18,9 @@ const PAY_METHODS: Array<{
   badge: string
   color: string
 }> = [
-  { value: 'WECHAT', label: '微信支付', desc: '推荐使用微信扫码 / 免密支付', badge: '微', color: '#07c160' },
-  { value: 'ALIPAY', label: '支付宝', desc: '使用支付宝账户余额或花呗', badge: '支', color: '#1677ff' },
-  { value: 'BANK_CARD', label: '银行卡', desc: '储蓄卡 / 信用卡快捷支付', badge: '卡', color: '#e02e24' },
+  { value: 'WECHAT', label: '微信支付', desc: '推荐使用微信扫码 / 免密支付', badge: '微', color: '#15803d' },
+  { value: 'ALIPAY', label: '支付宝', desc: '使用支付宝账户余额或花呗', badge: '支', color: '#1d4ed8' },
+  { value: 'BANK_CARD', label: '银行卡', desc: '储蓄卡 / 信用卡快捷支付', badge: '卡', color: '#18181b' },
 ]
 
 function toOrders(): void {
@@ -48,7 +48,20 @@ function continueShopping(): void {
     <template v-if="cashier.order">
       <template v-if="cashier.state === 'success'">
         <div class="pay-result">
-          <div class="pay-icon ok">✓</div>
+          <div class="pay-icon ok" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="28"
+              height="28"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+          </div>
           <h3>支付成功</h3>
           <p class="mut">
             订单 {{ cashier.order.orderNo }} 已支付
@@ -63,7 +76,21 @@ function continueShopping(): void {
 
       <template v-else-if="cashier.state === 'failed'">
         <div class="pay-result">
-          <div class="pay-icon fail">!</div>
+          <div class="pay-icon fail" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="28"
+              height="28"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 7v6" />
+              <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
           <h3>支付未完成</h3>
           <p class="mut">{{ cashier.error }}</p>
           <p class="mut">订单 {{ cashier.order.orderNo }} · 应付 {{ yuan(cashier.order.payAmount) }}</p>
@@ -105,7 +132,11 @@ function continueShopping(): void {
             <span class="pay-radio" :class="{ on: cashier.method === m.value }"></span>
           </label>
         </div>
-        <button class="btn cashier-btn" :disabled="cashier.state === 'processing'" @click="trade.confirmPay">
+        <button
+          class="btn cta cashier-btn"
+          :disabled="cashier.state === 'processing'"
+          @click="trade.confirmPay"
+        >
           <span v-if="cashier.state === 'processing'" class="spinner"></span>
           {{
             cashier.state === 'processing'

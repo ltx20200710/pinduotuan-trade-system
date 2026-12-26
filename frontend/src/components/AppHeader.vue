@@ -76,15 +76,15 @@ async function logout(): Promise<void> {
             {{ user.nickname || user.username }}{{ isAdmin ? ' · 管理员' : '' }}
           </span>
           <RouterLink
-            class="btn white small"
+            class="btn ghost small"
             :class="{ 'btn-on': navOn === 'profile' }"
             :to="{ name: 'profile' }"
           >
             个人中心
           </RouterLink>
-          <button class="btn white small" @click="logout">退出</button>
+          <button class="btn gray small" @click="logout">退出</button>
         </template>
-        <RouterLink v-else class="btn white small" :to="{ name: 'login' }">登录 / 注册</RouterLink>
+        <RouterLink v-else class="btn small" :to="{ name: 'login' }">登录 / 注册</RouterLink>
       </div>
     </div>
   </header>

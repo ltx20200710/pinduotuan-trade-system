@@ -65,10 +65,10 @@ describe('商品分类与图片兜底', () => {
   })
 
   it('imageUrl 为空时按名称匹配本地图，有值时优先使用', () => {
-    expect(localImageOf(product({ name: '电水壶' }))).toBe('/images/kettle.svg')
-    expect(imageOf(product({ imageUrl: '/images/custom.svg' }))).toBe('/images/custom.svg')
-    expect(imageOf(product({}))).toBe('/images/headphone.svg')
-    expect(imageOf(null)).toBe('/images/product.svg')
+    expect(localImageOf(product({ name: '电水壶' }))).toBe('/images/kettle.webp')
+    expect(imageOf(product({ imageUrl: '/images/custom.webp' }))).toBe('/images/custom.webp')
+    expect(imageOf(product({}))).toBe('/images/headphone.webp')
+    expect(imageOf(null)).toBe('/images/product.webp')
   })
 })
 

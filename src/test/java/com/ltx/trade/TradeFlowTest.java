@@ -201,7 +201,7 @@ class TradeFlowTest {
         var categories = seedProducts.stream().map(Product::category).collect(java.util.stream.Collectors.toSet());
         assertTrue(categories.containsAll(Set.of("数码", "家居", "服饰", "美妆", "食品", "玩具")), "分类覆盖: " + categories);
         for (Product p : seedProducts) {
-            assertTrue(p.imageUrl().startsWith("/images/") && p.imageUrl().endsWith(".svg"), p.name());
+            assertTrue(p.imageUrl().startsWith("/images/") && p.imageUrl().endsWith(".webp"), p.name());
             assertTrue(p.salesCount() > 0 && p.originalPrice() > 0, p.name());
         }
         var seedActivities = repo.listActivities().stream().filter(a -> a.id() <= 12).toList();

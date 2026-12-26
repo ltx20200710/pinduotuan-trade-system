@@ -49,7 +49,7 @@
 
 ## 技术栈
 
-- 前端：Vue 3.5 + TypeScript 5.9（strict、vue-tsc 零错误、零 any）+ Vite 6，Vue Router 4 路由懒加载分包（首页/活动/详情/订单/收银台/登录/个人中心/管理端/403/404），Pinia 3 状态管理（auth/catalog/trade/admin/ui 五个 store），Axios 拦截器统一注入 JWT 与链路 ID、解包响应、401 跳登录，Element Plus 2 按需引入（表单/表格/弹窗/分页/消息/骨架屏，主题色对齐品牌红橙）；ESLint flat + Prettier + Vitest，构建产物由后端静态托管、单端口访问，商品图为本地 SVG 资源离线可用
+- 前端：Vue 3.5 + TypeScript 5.9（strict、vue-tsc 零错误、零 any）+ Vite 6，Vue Router 4 路由懒加载分包（首页/活动/详情/订单/收银台/登录/个人中心/管理端/403/404），Pinia 3 状态管理（auth/catalog/trade/admin/ui 五个 store），Axios 拦截器统一注入 JWT 与链路 ID、解包响应、401 跳登录，Element Plus 2 按需引入（表单/表格/弹窗/分页/消息/骨架屏）；采用现代编辑零售视觉体系（暖石膏纸白底 `#F5F4F0` + 墨黑主交互 + 单一克制朱砂 `#C93522` 价格/交易强调色 + 自托管 `DM Sans` 可变字体与 `tabular-nums` 等宽数字），ESLint flat + Prettier + Vitest，构建产物由后端静态托管、单端口访问，14 张商品与主视觉图均为无水印实拍 WebP 资源离线可用
 - 后端：Spring Boot 3.2.5、JDK 17、JdbcTemplate、Flyway、Actuator + Micrometer Prometheus、JWT、BCrypt
 - 数据与中间件：MySQL 8、Redis（ZSET 滑窗与库存 Lua 原子脚本 + Pub/Sub 广播/快照对账）、RabbitMQ（publisher confirm + 手动 ACK + 死信交换机）
 - 部署与监控：Docker Compose 一键全栈（`--profile monitoring` 可选附带 Prometheus + Grafana）；另提供 `local` profile（H2 + 进程内组件，语义对齐）供无中间件环境快速运行与测试
@@ -111,7 +111,7 @@ npm run build
 
 覆盖：规则引擎各策略与价格校验拦截、人群过滤、异步加载与串行一致、试算 → 锁单 → 支付 → 查单、重复提交幂等、20 线程抢 5 库存不超卖、超时关单回补与迟到支付补偿、取消 / 退款状态机、消息重复消费幂等与重试进死信、补偿重发、越权访问拦截、健康检查不外露内部模式、搜索 / 分类 / 分页、收货信息校验、CORS 白名单、BCrypt 与存量哈希升级、滑动窗口限流防边界双倍突刺 / 动态改阈值生效 / 黑名单 403、支付回调验签（伪造签名/金额篡改/过期时间戳拒绝、重复回调幂等、关单后补偿、重复支付单自动补偿）、JWT 吊销（登出/改密/禁用后旧 token 失效）、库存对账偏差检出与自动校准、Prometheus 指标与链路 ID、关键索引与批量查询、管理员用户列表不外露密码哈希。
 
-页面截图由 Playwright 真实操作生成：启动应用后运行 `python3 scripts/screenshot_pages.py`，产物在 `docs/demo/pages/`（桌面 11 张 + 移动端 390×844 共 3 张，脚本自动检测横向溢出与控制台错误）。
+页面截图由无头 Chromium 真实操作生成：产物在 `docs/demo/pages/`（桌面 1440×900 共 11 张 + 移动端 390×844 共 3 张，自动校验零控制台错误、图片完整加载及移动端无横向溢出）；也可启动应用后运行 `python3 scripts/screenshot_pages.py` 复现。
 
 ## 并发压测（真实生产全栈 vs local 对照）
 

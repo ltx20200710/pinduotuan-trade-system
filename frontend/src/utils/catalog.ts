@@ -4,28 +4,28 @@ import { parseTime, yuan } from './format'
 /** 商品分类与本地商品图的匹配规则（后端 imageUrl 为空时按名称/分类兜底）。 */
 
 const IMAGE_RULES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/电水壶|热水壶|烧水壶|水壶/, 'kettle.svg'],
-  [/耳机|耳塞|音箱|音响/, 'headphone.svg'],
-  [/键盘|鼠标/, 'keyboard.svg'],
-  [/手表|手环|腕表|智能表/, 'watch.svg'],
-  [/椅|沙发|凳/, 'chair.svg'],
-  [/背包|双肩|书包|手提包|斜挎包|钱包|包/, 'backpack.svg'],
-  [/灯/, 'lamp.svg'],
-  [/鞋|靴/, 'shoes.svg'],
-  [/护肤|面膜|口红|美妆|精华|面霜|洗面|防晒/, 'skincare.svg'],
-  [/玩具|积木|玩偶|机器人|公仔/, 'toy.svg'],
-  [/食品|零食|坚果|蜂蜜|饼干|礼盒|茶叶|咖啡|大米|水果/, 'food.svg'],
-  [/杯|保温|茶具/, 'cup.svg'],
-  [/壶|锅|厨/, 'kettle.svg'],
+  [/电水壶|热水壶|烧水壶|水壶/, 'kettle.webp'],
+  [/耳机|耳塞|音箱|音响/, 'headphone.webp'],
+  [/键盘|鼠标/, 'keyboard.webp'],
+  [/手表|手环|腕表|智能表/, 'watch.webp'],
+  [/椅|沙发|凳/, 'chair.webp'],
+  [/背包|双肩|书包|手提包|斜挎包|钱包|包/, 'backpack.webp'],
+  [/灯/, 'lamp.webp'],
+  [/鞋|靴/, 'shoes.webp'],
+  [/护肤|面膜|口红|美妆|精华|面霜|洗面|防晒/, 'skincare.webp'],
+  [/玩具|积木|玩偶|机器人|公仔/, 'toy.webp'],
+  [/食品|零食|坚果|蜂蜜|饼干|礼盒|茶叶|咖啡|大米|水果/, 'food.webp'],
+  [/杯|保温|茶具/, 'cup.webp'],
+  [/壶|锅|厨/, 'kettle.webp'],
 ]
 
 const CATEGORY_IMAGE: Record<string, string> = {
-  数码: 'headphone.svg',
-  家居: 'chair.svg',
-  服饰: 'shoes.svg',
-  美妆: 'skincare.svg',
-  食品: 'food.svg',
-  玩具: 'toy.svg',
+  数码: 'headphone.webp',
+  家居: 'chair.webp',
+  服饰: 'shoes.webp',
+  美妆: 'skincare.webp',
+  食品: 'food.webp',
+  玩具: 'toy.webp',
 }
 
 export const CATEGORY_ORDER = ['数码', '家居', '服饰', '美妆', '食品', '玩具', '其他'] as const
@@ -67,7 +67,7 @@ export function localImageOf(product: Pick<Product, 'name' | 'category'> | null 
   const name = product?.name ?? ''
   const hit = IMAGE_RULES.find(([re]) => re.test(name))
   if (hit) return `/images/${hit[1]}`
-  return `/images/${CATEGORY_IMAGE[categoryOf(product)] ?? 'product.svg'}`
+  return `/images/${CATEGORY_IMAGE[categoryOf(product)] ?? 'product.webp'}`
 }
 
 /** 优先使用后端 imageUrl（经白名单校验后保存），为空或加载失败时用本地商品图兜底。 */
@@ -184,7 +184,7 @@ export function countdownText(a: Activity | null | undefined, now: number = Date
   return d > 0 ? `剩 ${d} 天 ${h}:${m}:${s}` : `剩 ${h}:${m}:${s}`
 }
 
-const AVATAR_COLORS = ['#ff8a5c', '#2ec4b6', '#5aa9ff', '#f2769b', '#ffb03a', '#8f7bff'] as const
+const AVATAR_COLORS = ['#475569', '#8C5E4A', '#3B6E5C', '#5C5470', '#7C6A58', '#4A6274'] as const
 
 export function avatarList(a: Activity | null | undefined): string[] {
   return Array.from(

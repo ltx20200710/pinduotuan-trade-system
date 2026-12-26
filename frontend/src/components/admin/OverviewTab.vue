@@ -79,7 +79,7 @@ const payRingDash = computed(() => {
         <span class="bar-label"
           ><span class="badge" :class="b.badge">{{ b.label }}</span></span
         >
-        <span class="bar-track"><i :style="{ width: b.pct + '%' }"></i></span>
+        <span class="bar-track"><i :class="`bar-${b.badge}`" :style="{ width: b.pct + '%' }"></i></span>
         <b class="bar-count">{{ b.count }}</b>
       </div>
       <p class="mut dashboard-note">
@@ -91,14 +91,14 @@ const payRingDash = computed(() => {
       <h3>支付概览</h3>
       <div class="pay-overview">
         <svg class="pay-ring" viewBox="0 0 84 84" role="img" :aria-label="`支付成功率 ${paySuccessPct}%`">
-          <circle cx="42" cy="42" r="34" fill="none" stroke="#ffe3dd" stroke-width="10" />
+          <circle cx="42" cy="42" r="34" fill="none" stroke="#eceae4" stroke-width="8" />
           <circle
             cx="42"
             cy="42"
             r="34"
             fill="none"
-            stroke="#159947"
-            stroke-width="10"
+            stroke="#166534"
+            stroke-width="8"
             stroke-linecap="round"
             :stroke-dasharray="payRingDash"
             transform="rotate(-90 42 42)"

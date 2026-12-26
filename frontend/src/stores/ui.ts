@@ -85,6 +85,7 @@ export const useUiStore = defineStore('ui', () => {
       message: msg,
       type: type === 'ok' ? 'success' : 'error',
       duration: 3400,
+      offset: 76,
       showClose: true,
       customClass: 'pdt-message',
     })

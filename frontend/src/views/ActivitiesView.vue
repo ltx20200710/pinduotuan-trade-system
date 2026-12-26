@@ -52,7 +52,7 @@ onMounted(() => {
   </div>
   <CardSkeleton v-if="loading && !activities.length" :count="8" />
   <div v-else-if="!filteredActivities.length" class="empty">
-    <img src="/images/product.svg" alt="" class="empty-img" />
+    <img src="/images/product.webp" alt="" class="empty-img" />
     <p>没有找到符合条件的拼团活动，换个关键词试试</p>
     <button class="btn ghost small" @click="catalog.clearFilters">清除筛选</button>
   </div>

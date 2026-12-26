@@ -40,6 +40,7 @@ describe('表单校验规则', () => {
   it('商品图只允许站内图片或 https 外链，拒绝伪协议', () => {
     expect(isSafeImageUrl('')).toBe(true)
     expect(isSafeImageUrl('/images/cup.svg')).toBe(true)
+    expect(isSafeImageUrl('/images/cup.webp')).toBe(true)
     expect(isSafeImageUrl('https://cdn.example.com/a.png')).toBe(true)
     expect(isSafeImageUrl('javascript:alert(1)')).toBe(false)
     expect(isSafeImageUrl('data:image/svg+xml;base64,PHNjcmlwdD4=')).toBe(false)
